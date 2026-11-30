@@ -111,6 +111,84 @@ def _make_stp_cors_bypass_middleware():
     return _stp_cors_bypass
 
 
+def _sweep_stale_artifacts(max_age_seconds: float = 24 * 3600, now: Optional[float] = None) -> int:
+    """Sweep artifacts orphaned by a hard crash (24h threshold).
+
+    The executor cleans up after every job (including failures), but a process
+    death mid-job skips those finally blocks. Jobs can legitimately run for
+    hours, and other ComfyUI instances on this machine share these dirs, so we
+    only remove entries older than ``max_age_seconds``.
+    """
+    import time as _time
+
+    cutoff = (_time.time() if now is None else now) - max_age_seconds
+    swept = 0
+    tmp_dir = tempfile.gettempdir()
+
+    # Job uploads left in ComfyUI's input directory
+    try:
+        import folder_paths
+        input_dir = folder_paths.get_input_directory()
+        for pattern in ("stimma_upload_*", "comfy_input_*"):
+            for path in glob.glob(os.path.join(input_dir, pattern)):
+                try:
+                    if os.path.isfile(path) and os.path.getmtime(path) < cutoff:
+                        os.remove(path)
+                        swept += 1
+                except OSError:
+                    pass
+    except Exception as e:
+        logger.warning(f"Stale input artifact sweep skipped: {e}")
+
+    # Per-job temp output dirs and upload staging files in /tmp
+    for pattern in ("stimma_output_*", "stimma_upload_*"):
+        for path in glob.glob(os.path.join(tmp_dir, pattern)):
+            try:
+                if os.path.getmtime(path) >= cutoff:
+                    continue
+                if os.path.isdir(path):
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    os.remove(path)
+                swept += 1
+            except OSError:
+                pass
+
+    # Failed-capture receipts left in <tempdir>/stimma-capture-receipts/
+    receipts_dir = os.path.join(tmp_dir, "stimma-capture-receipts")
+    if os.path.isdir(receipts_dir):
+        try:
+            dir_mtime = os.path.getmtime(receipts_dir)
+        except OSError:
+            dir_mtime = None
+        swept_receipts = 0
+        try:
+            entries = list(os.scandir(receipts_dir))
+        except OSError:
+            entries = []
+        for entry in entries:
+            try:
+                if entry.stat(follow_symlinks=False).st_mtime >= cutoff:
+                    continue
+                if entry.is_dir(follow_symlinks=False):
+                    shutil.rmtree(entry.path, ignore_errors=True)
+                else:
+                    os.remove(entry.path)
+                swept_receipts += 1
+                swept += 1
+            except OSError:
+                pass
+        if swept_receipts > 0 or (dir_mtime is not None and dir_mtime < cutoff):
+            try:
+                os.rmdir(receipts_dir)
+            except OSError:
+                pass
+
+    if swept:
+        logger.info(f"Swept {swept} orphaned Stimma artifact(s) from previous sessions")
+    return swept
+
+
 def setup_stp_server():
     """Hook STP routes into ComfyUI's PromptServer.
 
@@ -188,43 +266,9 @@ def setup_stp_server():
         except OSError:
             pass
 
-    # Privacy: sweep artifacts orphaned by a hard crash (the executor cleans
-    # up after every job, including failures, but a process death mid-job
-    # skips those finally blocks). 24h threshold — jobs can legitimately run
-    # for hours, and other ComfyUI instances on this machine share these dirs.
+    # Privacy: sweep artifacts orphaned by a hard crash (24h threshold).
     try:
-        import time as _time
-        import folder_paths
-        cutoff = _time.time() - 24 * 3600
-        swept = 0
-
-        # Job uploads left in ComfyUI's input directory
-        input_dir = folder_paths.get_input_directory()
-        for pattern in ("stimma_upload_*", "comfy_input_*"):
-            for path in glob.glob(os.path.join(input_dir, pattern)):
-                try:
-                    if os.path.isfile(path) and os.path.getmtime(path) < cutoff:
-                        os.remove(path)
-                        swept += 1
-                except OSError:
-                    pass
-
-        # Per-job temp output dirs and upload staging files in /tmp
-        for pattern in ("stimma_output_*", "stimma_upload_*"):
-            for path in glob.glob(os.path.join(tempfile.gettempdir(), pattern)):
-                try:
-                    if os.path.getmtime(path) >= cutoff:
-                        continue
-                    if os.path.isdir(path):
-                        shutil.rmtree(path, ignore_errors=True)
-                    else:
-                        os.remove(path)
-                    swept += 1
-                except OSError:
-                    pass
-
-        if swept:
-            logger.info(f"Swept {swept} orphaned Stimma artifact(s) from previous sessions")
+        _sweep_stale_artifacts()
     except Exception as e:
         logger.warning(f"Stale artifact sweep failed: {e}")
 

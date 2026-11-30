@@ -131,19 +131,14 @@ class StimmaImageOutput:
             img_np = 255.0 * image.cpu().numpy()
             img = Image.fromarray(np.clip(img_np, 0, 255).astype(np.uint8))
 
-            metadata = PngInfo()
-            if prompt is not None:
-                metadata.add_text("prompt", json.dumps(prompt))
-            if extra_pnginfo is not None:
-                for key in extra_pnginfo:
-                    metadata.add_text(key, json.dumps(extra_pnginfo[key]))
-
             if _stimma_output_dir:
-                # STP mode — save to specified directory
+                # STP mode — save to specified directory without ComfyUI
+                # prompt/workflow PNG metadata (Stimma stores metadata in its
+                # own DB and embeds it on export/drag when needed).
                 os.makedirs(_stimma_output_dir, exist_ok=True)
                 filename = f"stimma_output_{i:04d}.png"
                 filepath = os.path.join(_stimma_output_dir, filename)
-                img.save(filepath, pnginfo=metadata, compress_level=4)
+                img.save(filepath, compress_level=4)
                 results.append({
                     "filename": filename,
                     "subfolder": "",
@@ -151,6 +146,13 @@ class StimmaImageOutput:
                 })
             else:
                 # Normal mode — save to ComfyUI output directory
+                metadata = PngInfo()
+                if prompt is not None:
+                    metadata.add_text("prompt", json.dumps(prompt))
+                if extra_pnginfo is not None:
+                    for key in extra_pnginfo:
+                        metadata.add_text(key, json.dumps(extra_pnginfo[key]))
+
                 full_output_folder, filename, counter, subfolder, filename_prefix_out = (
                     folder_paths.get_save_image_path(
                         filename_prefix, folder_paths.get_output_directory(),
