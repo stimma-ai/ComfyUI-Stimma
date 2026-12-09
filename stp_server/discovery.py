@@ -243,6 +243,10 @@ def _resolve_model_combo_value(value: str, available: list) -> tuple:
         return None, path_matches
 
     basename = _portable_model_name(value).casefold()
+    # Diffusers bundles name every component file the same, so a bare basename
+    # says nothing about which model it is.
+    if basename.startswith("diffusion_pytorch_model."):
+        return None, []
     basename_matches = [
         candidate for candidate in string_values
         if _portable_model_name(candidate).casefold() == basename
@@ -390,18 +394,30 @@ _DIFFUSERS_BUNDLES = {
 }
 
 
-def _diffusers_bundle_issues(class_type, node_inputs, optional, seen, warnings, issues):
+def _diffusers_bundle_issues(class_type, node_inputs, api_prompt, optional, seen, warnings, issues):
     import folder_paths
     name, files = _DIFFUSERS_BUNDLES[class_type]
+    # Only the managed selection is ours to check: a workflow that points the
+    # loaders at another bundle has nothing to set up here.
+    if class_type == "LoadKandinskyImageSR":
+        if node_inputs.get("model") != _IMAGESR_HUB_ID:
+            return
+    elif not any(isinstance(v, str) and v.replace("\\", "/").startswith(f"{name}/")
+                 for node in api_prompt.values() for v in node.get("inputs", {}).values()):
+        return
     roots = list(folder_paths.get_folder_paths("diffusion_models") or [])
-    present = {f for f in files if any(os.path.isfile(os.path.join(r, name, f)) for r in roots)}
     complete = next((os.path.join(r, name) for r in roots
                      if all(os.path.isfile(os.path.join(r, name, f)) for f in files)), None)
-    if complete and class_type == "LoadKandinskyImageSR" and node_inputs.get("model") == _IMAGESR_HUB_ID:
-        node_inputs["model"] = complete
+    if complete:
+        if class_type == "LoadKandinskyImageSR":
+            node_inputs["model"] = complete
+        return
+    # A bundle is read from one folder, so it is completed where the manager
+    # downloads: the first diffusion_models root.
+    target = os.path.join(roots[0], name) if roots else None
     for f in files:
         filename = f"{name}/{f}"
-        if f in present or filename in seen:
+        if (target and os.path.isfile(os.path.join(target, f))) or filename in seen:
             continue
         seen.add(filename)
         if not optional:
@@ -480,7 +496,7 @@ def _validate_workflow(
 
         if class_type in _DIFFUSERS_BUNDLES and class_type in object_info:
             try:
-                _diffusers_bundle_issues(class_type, node_data.setdefault("inputs", {}),
+                _diffusers_bundle_issues(class_type, node_data.setdefault("inputs", {}), api_prompt,
                                          str(node_id) in optional_nodes, seen_missing_models, warnings, issues)
             except ImportError:
                 pass  # Offline workflow inspection has no ComfyUI filesystem.

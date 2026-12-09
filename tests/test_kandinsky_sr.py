@@ -119,9 +119,36 @@ class KandinskySRTests(unittest.TestCase):
                 self.assertEqual(issues, [])
                 self.assertEqual(_by_type(api)["LoadKandinskyImageSR"][1]["model"], str(Path(root, bundle)))
 
+    def test_a_component_file_from_another_bundle_is_never_substituted(self):
+        info = json.loads(json.dumps(self.info))
+        other = "Some-Other-Diffusers/transformer/diffusion_pytorch_model.safetensors"
+        info["UNETLoader"]["input"]["required"]["unet_name"][0] = [other]
+        api = _api(VIDEO, info)
+        issues = []
+        _validate_workflow(api, info, issues)
+        unet_id, unet = _by_type(api)["UNETLoader"]
+        self.assertNotEqual(unet["unet_name"], other)
+        self.assertIn(unet["unet_name"], {i["name"] for i in issues})
+
+    def test_a_workflow_with_its_own_imagesr_bundle_needs_no_setup(self):
+        with tempfile.TemporaryDirectory() as root:
+            fake = types.SimpleNamespace(get_folder_paths=lambda folder: [root])
+            with mock.patch.dict(sys.modules, {"folder_paths": fake}):
+                api = _api(IMAGE, self.info)
+                loader_id, loader = _by_type(api)["LoadKandinskyImageSR"]
+                loader["model"] = "/models/my-imagesr"
+                issues = []
+                _validate_workflow(api, self.info, issues)
+                self.assertEqual(issues, [])
+                self.assertEqual(loader["model"], "/models/my-imagesr")
+
     def test_packs_install_by_registry_id(self):
         for class_type, pack_id in (("LoadKandinskyImageSR", "kandinsky-imagesr"), ("Kandinsky6VSRUpscale", "kandinsky6-sr")):
-            pack = asyncio.run(nodepacks.lookup_pack(class_type))
+            loop = asyncio.new_event_loop()  # asyncio.run would clear the loop other tests share
+            try:
+                pack = loop.run_until_complete(nodepacks.lookup_pack(class_type))
+            finally:
+                loop.close()
             self.assertEqual(pack["url"], pack_id)
             self.assertEqual(nodepacks.manual_instructions(pack_id), f"comfy node registry-install {pack_id}")
 

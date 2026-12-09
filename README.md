@@ -381,9 +381,9 @@ are Apache-2.0.
 image 2x or 4x with Kandinsky Lab's one-step diffusion upscaler. `creativity`
 (0–8, default 4) sets how much new detail it may invent; keep it low for faces,
 text and logos. `Kandinsky 6 Video Upscale` (`kandinsky6-vsr`, `upscale-video`)
-upscales a video 2x or 4x and keeps its sound. It upscales only the first 15
-seconds, at no more than 24 fps (faster clips are reduced), trimmed to a 1 + 8k
-frame count. Both use the upscale picker (`scale_factor` 2 or 4).
+upscales a video 2x or 4x and keeps its sound. Clips above 24 fps are reduced
+to 24 fps, and only the first 361 frames (about 15 seconds at 24 fps) are
+upscaled, trimmed to a 1 + 8k frame count. Both use the upscale picker (`scale_factor` 2 or 4).
 
 Each needs Kandinsky Lab's official ComfyUI pack, which the manager installs by
 Comfy Registry id: `kandinsky-imagesr` (Diffusers 0.41 or later, a CUDA GPU
