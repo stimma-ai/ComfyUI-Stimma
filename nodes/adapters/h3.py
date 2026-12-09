@@ -106,8 +106,10 @@ def _native_slice(start, length, frame_count):
 
 def _on_frame(t):
     """Exact 24 fps frame time for a rounded wire time (hosts send 3 decimals), else t as is."""
-    f = round(float(t) * 24)
-    return Fraction(f, 24) if abs(float(t) * 24 - f) <= .02 else t
+    if not isinstance(t, (int, float)):
+        return t
+    f = round(t * 24)
+    return Fraction(f, 24) if abs(t * 24 - f) <= .02 else t
 
 
 def _native_guide(kf, target, vae, audio_vae, duration=0.0):
