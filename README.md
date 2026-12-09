@@ -353,6 +353,28 @@ The recipe was evaluated at 1344×768; other sizes and extra LoRAs remain availa
 for experimentation. Ref2v uses its own adapter and needs separate quality judgment
 from the i2v comparison.
 
+## RelayVSR video upscaling
+
+`RelayVSR Video Upscale 2x` (`relayvsr-video-upscale-2x`) and
+`RelayVSR Video Upscale 4x` (`relayvsr-video-upscale-4x`) advertise
+`upscale-video`. Each takes one video and returns it at exactly two or four
+times its width and height, keeping every frame and the sound (at the
+source frame rate rounded to a whole number, like the other video tools). The large model
+samples a keyframe every 15 frames in a single step (CFG 1, Euler/simple) and
+the Flash decoder carries them across every frame. Advanced exposes `detail`,
+how much of the decoder's added detail is kept over a plain bicubic upscale.
+
+The 2x pair is LightX2V's retrain for cleaning up generated video; the 4x pair
+is the original [RelayVSR](https://github.com/kopperx/RelayVSR) release, meant
+for low-resolution footage. The whole clip is processed in one pass, so long or
+high-resolution inputs can run out of memory; trim them first.
+
+Requires ComfyUI v0.45.0 or later (native `RelayVSRConditioning` and
+`VSRDecode`; no custom nodes) and the matching model and Flash VAE pair from
+[Comfy-Org/RelayVSR](https://huggingface.co/Comfy-Org/RelayVSR). Mixing 2x and
+4x files fails. Downloads and hashes are in the manager manifest. The weights
+are Apache-2.0.
+
 ## Nodes
 
 ### Metadata
