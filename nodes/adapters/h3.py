@@ -2,6 +2,7 @@
 from ..keyframes import KEYFRAMES_TYPE
 from ..sidecars import SIDECARS_TYPE
 from stimma_tools_protocol.sidecars import identity_mapping, map_interval
+from fractions import Fraction
 import hashlib
 import os
 from pathlib import Path
@@ -103,6 +104,12 @@ def _native_slice(start, length, frame_count):
     return t0, t0 + (n - 5) // 17 * 5 + 2
 
 
+def _on_frame(t):
+    """Exact 24 fps frame time for a rounded wire time (hosts send 3 decimals), else t as is."""
+    f = round(float(t) * 24)
+    return Fraction(f, 24) if abs(float(t) * 24 - f) <= .02 else t
+
+
 def _native_guide(kf, target, vae, audio_vae, duration=0.0):
     """Stored H3 state for a pinned clip span on the clip grid, placed like a pixel guide."""
     import folder_paths
@@ -123,7 +130,7 @@ def _native_guide(kf, target, vae, audio_vae, duration=0.0):
             reason = "invalid_descriptor"
             continue
         streams = ["video", "audio"] if source.get("sound") else ["video"]
-        mapped = map_interval(entry.get("media_mapping"), source.get("from", 0), source.get("length", 0), streams)
+        mapped = map_interval(entry.get("media_mapping"), _on_frame(source.get("from", 0)), _on_frame(source.get("length", 0)), streams)
         if mapped is None:
             reason = "coverage_unavailable"
             continue
@@ -171,8 +178,8 @@ def _native_guide(kf, target, vae, audio_vae, duration=0.0):
             guide = {"resolved_frame_index": idx, "latent": video[:, :, tokens[0]:tokens[1]].clone()}
             if source.get("sound"):
                 # Audio shares the time axis at 40 latents/s (5/3 per frame); crop to what fits after idx.
-                a0 = round(start * 5 / 3)
-                a1 = min(a0 + round(span * 5 / 3), audio.shape[-1], a0 + int(ta.shape[-1] - 5 / 3 * idx))
+                a0 = round(round(start) * 5 / 3)
+                a1 = min(round((round(start) + span) * 5 / 3), audio.shape[-1], a0 + int(ta.shape[-1] - 5 / 3 * idx))
                 if a1 - a0 < 1:
                     raise ValueError("audio_out_of_range")
                 guide["audio_latent"] = audio[..., a0:a1].clone()

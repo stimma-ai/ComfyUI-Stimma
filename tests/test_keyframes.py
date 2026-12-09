@@ -175,7 +175,8 @@ class TestKeyframes(unittest.TestCase):
         entry["file"] = "sample.safetensors"
 
         def guide(start, length, at=0, sound=True, duration=0.0):
-            source = {"file": "x.mp4", "from": start / 24, "length": length / 24, "at": at, "sound": sound, "sidecars": [entry]}
+            # Hosts send seconds rounded to 3 decimals; 22/24 s arrives as 0.917 and overruns a tail.
+            source = {"file": "x.mp4", "from": round(start / 24, 3), "length": round(length / 24, 3), "at": at, "sound": sound, "sidecars": [entry]}
             kf = self.kf.LazyKeyframe(source, 24)
             return self.kf._native_guide(kf, samples, vae, audio_vae, duration), kf.usage
 
@@ -183,6 +184,9 @@ class TestKeyframes(unittest.TestCase):
         g, _ = guide(136, 22)
         self.assertTrue(torch.equal(g["latent"], video[:, :, -7:]))
         self.assertTrue(torch.equal(g["audio_latent"], audio[..., round(136 * 5 / 3):round(136 * 5 / 3) + round(22 * 5 / 3)]))
+        # Audio endpoints round on their own: frames 17..124 keep latents 28..207, not 28..206.
+        g, _ = guide(17, 107)
+        self.assertTrue(torch.equal(g["audio_latent"], audio[..., 28:207]))
         g, _ = guide(85, 73)
         self.assertTrue(torch.equal(g["latent"], video[:, :, -22:]))
         # A head and an interior span on 17-frame boundaries.
