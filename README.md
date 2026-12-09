@@ -358,7 +358,8 @@ from the i2v comparison.
 `RelayVSR Video Upscale 2x` (`relayvsr-video-upscale-2x`) and
 `RelayVSR Video Upscale 4x` (`relayvsr-video-upscale-4x`) advertise
 `upscale-video`. Each takes one video and returns it at exactly two or four
-times its width and height, keeping its frame rate and sound. The large model
+times its width and height, keeping every frame and the sound (at the
+source frame rate rounded to a whole number, like the other video tools). The large model
 samples a keyframe every 15 frames in a single step (CFG 1, Euler/simple) and
 the Flash decoder carries them across every frame. Advanced exposes `detail`,
 how much of the decoder's added detail is kept over a plain bicubic upscale.

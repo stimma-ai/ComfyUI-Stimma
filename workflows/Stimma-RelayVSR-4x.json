@@ -1,5 +1,5 @@
 {
-  "id": "stimma-relayvsr-4x",
+  "id": "b2e9a4c7-1d6f-4e38-8a5b-9f0c3d7e2a14",
   "revision": 0,
   "last_node_id": 15,
   "last_link_id": 13,
@@ -28,10 +28,10 @@
         "RelayVSR Video Upscale 4x",
         "upscale-video",
         "Open Weights",
-        "Upscale a video to exactly four times its width and height with RelayVSR. One fast pass; frame rate and sound are kept.",
+        "Upscale a video to exactly four times its width and height with RelayVSR. One fast pass; every frame and the sound are kept.",
         "kopper",
         "relayvsr-x4",
-        "Quadruples the width and height of the input video; it does not change length, frame rate or sound. Meant for small, low-resolution footage (about 540p or below): a 540p clip becomes 4K. Larger or long clips can run out of memory; use the 2x upscaler or trim them instead."
+        "Quadruples the width and height of the input video; it keeps every frame and the sound. Meant for small, low-resolution footage (about 540p or below): a 540p clip becomes 4K. Larger or long clips can run out of memory; use the 2x upscaler or trim them instead."
       ]
     },
     {

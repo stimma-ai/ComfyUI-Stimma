@@ -1,5 +1,5 @@
 {
-  "id": "stimma-relayvsr-2x",
+  "id": "7d3c1f2a-5b8e-4a61-9c0d-2e4f6a8b1c3d",
   "revision": 0,
   "last_node_id": 15,
   "last_link_id": 13,
@@ -28,10 +28,10 @@
         "RelayVSR Video Upscale 2x",
         "upscale-video",
         "Open Weights",
-        "Upscale a video to exactly twice its width and height with RelayVSR. One fast pass; frame rate and sound are kept.",
+        "Upscale a video to exactly twice its width and height with RelayVSR. One fast pass; every frame and the sound are kept.",
         "lightx2v",
         "relayvsr-x2",
-        "Doubles the width and height of the input video; it does not change length, frame rate or sound. Good for sharpening generated clips up to about 1080p. Very long or high-resolution clips can run out of memory; trim them or upscale in parts."
+        "Doubles the width and height of the input video; it keeps every frame and the sound. Good for sharpening generated clips up to about 1080p. Very long or high-resolution clips can run out of memory; trim them or upscale in parts."
       ]
     },
     {
