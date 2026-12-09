@@ -2,6 +2,7 @@
 from ..keyframes import KEYFRAMES_TYPE
 from ..sidecars import SIDECARS_TYPE
 from stimma_tools_protocol.sidecars import identity_mapping, map_interval
+from fractions import Fraction
 import hashlib
 import os
 from pathlib import Path
@@ -87,11 +88,36 @@ class StimmaH3GenerationState:
         return ({"sidecars": [companion], "input_usage": [dict(k.usage) for k in keyframes or [] if hasattr(k, "usage")]},)
 
 
-def _native_guide(kf, target, vae, audio_vae):
-    """The experimentally verified 39-frame tail -> target-frame-zero path."""
+def _native_slice(start, length, frame_count):
+    """Token range of a stored-state span, or None when it is off H3's clip grid.
+
+    H3's VAE encodes independent 17-frame clips (tokens of 1,4,4,4,4 frames) causally, so
+    a span that starts on a clip boundary and runs 17k + 5 frames holds the same tokens a
+    fresh encode of those frames would.
+    """
+    s, n = round(start), round(length)
+    if abs(start - s) > .02 or abs(length - n) > .02:
+        return None
+    if s < 0 or s % 17 or n < 5 or n % 17 != 5 or s + n > frame_count:
+        return None
+    t0 = s // 17 * 5
+    return t0, t0 + (n - 5) // 17 * 5 + 2
+
+
+def _on_frame(t):
+    """Exact 24 fps frame time for a rounded wire time (hosts send 3 decimals), else t as is."""
+    if not isinstance(t, (int, float)):
+        return t
+    f = round(t * 24)
+    return Fraction(f, 24) if abs(t * 24 - f) <= .02 else t
+
+
+def _native_guide(kf, target, vae, audio_vae, duration=0.0):
+    """Stored H3 state for a pinned clip span on the clip grid, placed like a pixel guide."""
     import folder_paths
     from safetensors import SafetensorError
     from safetensors.torch import load_file
+    from comfy.ldm.minimax.model import FRAME_PER_TOKEN
     source = getattr(kf, "source", {})
     entries = source.get("sidecars", [])
     reason = "no_stored_state" if not entries else "no_compatible_sidecar"
@@ -105,23 +131,24 @@ def _native_guide(kf, target, vae, audio_vae):
         if not isinstance(d, dict):
             reason = "invalid_descriptor"
             continue
-        reason = "unsupported_interval"
-        if kf["at"] != 0 or abs(source.get("length", 0) * 24 - 39) > .02:
-            continue
         streams = ["video", "audio"] if source.get("sound") else ["video"]
-        mapped = map_interval(entry.get("media_mapping"), source.get("from", 0), source.get("length", 0), streams)
+        mapped = map_interval(entry.get("media_mapping"), _on_frame(source.get("from", 0)), _on_frame(source.get("length", 0)), streams)
         if mapped is None:
             reason = "coverage_unavailable"
             continue
         start, length = (float(v) * 24 for v in mapped)
-        if abs(start + 39 - d.get("frame_count", 0)) > .02 or abs(length - 39) > .02:
+        tokens = _native_slice(start, length, d.get("frame_count", 0))
+        tv, ta = target["samples"].tensors
+        target_frames = sum(FRAME_PER_TOKEN[k % 5] for k in range(tv.shape[2]))
+        span = round(length)
+        if tokens is None or span > target_frames:
+            reason = "unsupported_interval"
             continue
-        tv = target["samples"].tensors[0]
         if (d.get("width"), d.get("height"), d.get("fps"), d.get("latent_layout")) != (
                 tv.shape[-1] * 16, tv.shape[-2] * 16, {"num": 24, "den": 1}, LAYOUT):
             reason = "encoding_mismatch"
             continue
-        if tv.shape[2] < 12 or d.get("video_vae") != _vae_id(vae) or (source.get("sound") and d.get("audio_vae") != _vae_id(audio_vae)):
+        if d.get("video_vae") != _vae_id(vae) or (source.get("sound") and d.get("audio_vae") != _vae_id(audio_vae)):
             reason = "encoding_mismatch"
             continue
         try:
@@ -134,16 +161,30 @@ def _native_guide(kf, target, vae, audio_vae):
             for name, tensor in tensors.items():
                 if d["tensors"][name] != {"shape": list(tensor.shape), "dtype": str(tensor.dtype)}:
                     raise ValueError("tensor_schema_mismatch")
-            if video.shape[2] % 5 != 2 or video.shape[2] < 12 or tuple(video.shape[:2]) != (1, 24) or tuple(video.shape[-2:]) != tuple(tv.shape[-2:]):
+            if video.shape[2] % 5 != 2 or tuple(video.shape[:2]) != (1, 24) or tuple(video.shape[-2:]) != tuple(tv.shape[-2:]):
                 raise ValueError("tensor_schema_mismatch")
             expected_frames = (video.shape[2] // 5) * 17 + 5
             if d["frame_count"] != expected_frames or audio.shape[-1] != round(expected_frames / 24 * 40):
                 raise ValueError("tensor_timing_mismatch")
-            if tuple(audio.shape[:3]) != (1, 32, 2) or audio.shape[-1] < 65:
+            if tuple(audio.shape[:3]) != (1, 32, 2):
                 raise ValueError("tensor_schema_mismatch")
-            guide = {"resolved_frame_index": 0, "latent": video[:, :, -12:].clone()}
+            # Placed like a pixel guide: `at` in seconds, `at >= duration` ends on the last frame.
+            at = kf["at"]
+            if duration and at >= duration:
+                idx = target_frames - span
+            elif at < 0:
+                idx = target_frames + int(round(at * 24))
+            else:
+                idx = int(round(at * 24))
+            idx = max(0, min(idx, target_frames - span))
+            guide = {"resolved_frame_index": idx, "latent": video[:, :, tokens[0]:tokens[1]].clone()}
             if source.get("sound"):
-                guide["audio_latent"] = audio[..., -65:].clone()
+                # Audio shares the time axis at 40 latents/s (5/3 per frame); crop to what fits after idx.
+                a0 = round(round(start) * 5 / 3)
+                a1 = min(round((round(start) + span) * 5 / 3), audio.shape[-1], a0 + int(ta.shape[-1] - 5 / 3 * idx))
+                if a1 - a0 < 1:
+                    raise ValueError("audio_out_of_range")
+                guide["audio_latent"] = audio[..., a0:a1].clone()
             kf.usage = {"source": "native_latent", "format": FORMAT, "format_version": FORMAT_VERSION,
                         "from": source.get("from", 0), "length": source.get("length"), "sound": bool(source.get("sound"))}
             return guide
@@ -152,6 +193,7 @@ def _native_guide(kf, target, vae, audio_vae):
     if hasattr(kf, "usage"):
         kf.usage = {"source": "rendered_video", "reason": reason, "from": source.get("from", 0), "length": source.get("length")}
     return None
+
 
 def _h3_guide_frames(n):
     """Frames H3 keeps from an n-frame guide: one still, or 17k + 5 for a clip."""
@@ -214,7 +256,7 @@ class StimmaApplyKeyframesH3:
                 if hasattr(kf, "usage"):
                     kf.usage = {"source": "audio", "from": source.get("from", 0), "length": kf["length"]}
                 continue
-            native = _native_guide(kf, latent, vae, audio_vae)
+            native = _native_guide(kf, latent, vae, audio_vae, duration)
             if native is not None:
                 import node_helpers
                 guides = list(positive[0][1].get("minimax_keyframes", [])) + [native]
