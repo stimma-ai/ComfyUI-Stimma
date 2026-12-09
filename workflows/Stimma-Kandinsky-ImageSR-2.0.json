@@ -1,0 +1,459 @@
+{
+  "id": "4f1c7a92-3e8b-4d56-a0b9-6c2e8f1d7a35",
+  "revision": 0,
+  "last_node_id": 13,
+  "last_link_id": 6,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "StimmaToolInfo",
+      "pos": [
+        -900,
+        -400
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "StimmaToolInfo"
+      },
+      "widgets_values": [
+        "kandinsky-imagesr-2",
+        "Kandinsky ImageSR 2.0",
+        "upscale-image",
+        "Open Weights",
+        "Upscale an image 2x or 4x with Kandinsky ImageSR 2.0, a one-step diffusion upscaler that restores and adds fine detail.",
+        "kandinskylab",
+        "kandinsky-imagesr-2.0",
+        "Upscales one image by exactly 2x or 4x in width and height. Creativity sets how much new detail the model may invent: low values stay faithful to the source, high values add more texture and can change small details. Use low creativity for faces, text and logos."
+      ]
+    },
+    {
+      "id": 2,
+      "type": "StimmaImageParam",
+      "pos": [
+        -900,
+        -100
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaImageParam"
+      },
+      "widgets_values": [
+        "example.png",
+        true,
+        "",
+        "image_picker",
+        1,
+        false,
+        ""
+      ]
+    },
+    {
+      "id": 3,
+      "type": "StimmaIntParam",
+      "pos": [
+        -900,
+        150
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaIntParam"
+      },
+      "widgets_values": [
+        "scale_factor",
+        2,
+        2,
+        4,
+        2,
+        "upscale_resolution",
+        11,
+        "Upscale factor",
+        ""
+      ]
+    },
+    {
+      "id": 4,
+      "type": "StimmaIntParam",
+      "pos": [
+        -900,
+        400
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaIntParam"
+      },
+      "widgets_values": [
+        "creativity",
+        4,
+        0,
+        8,
+        1,
+        "slider",
+        20,
+        "How much new detail to add: low stays faithful, high invents more texture",
+        ""
+      ]
+    },
+    {
+      "id": 10,
+      "type": "StimmaIntToChoice",
+      "pos": [
+        -500,
+        150
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "link": 1,
+          "widget": {
+            "name": "value"
+          }
+        },
+        {
+          "name": "template",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "template"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "choice",
+          "type": "*",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaIntToChoice"
+      },
+      "widgets_values": [
+        2,
+        "x{}"
+      ]
+    },
+    {
+      "id": 11,
+      "type": "LoadKandinskyImageSR",
+      "pos": [
+        -500,
+        -400
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "model"
+          }
+        },
+        {
+          "name": "transformer_weights",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "transformer_weights"
+          }
+        },
+        {
+          "name": "compile_vae_decoder",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "compile_vae_decoder"
+          }
+        },
+        {
+          "name": "compile_vae_encoder",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "compile_vae_encoder"
+          }
+        },
+        {
+          "name": "compile_dit",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "compile_dit"
+          }
+        },
+        {
+          "name": "attention",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "attention"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "imagesr_model",
+          "type": "KANDINSKY_IMAGESR_MODEL",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadKandinskyImageSR"
+      },
+      "widgets_values": [
+        "kandinskylab/Kandinsky-ImageSR-2.0",
+        "",
+        false,
+        false,
+        false,
+        "native"
+      ]
+    },
+    {
+      "id": 12,
+      "type": "KandinskyImageSRUpscale",
+      "pos": [
+        -100,
+        -200
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "imagesr_model",
+          "type": "KANDINSKY_IMAGESR_MODEL",
+          "link": 2
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 3
+        },
+        {
+          "name": "scale",
+          "type": "COMBO",
+          "link": 4,
+          "widget": {
+            "name": "scale"
+          }
+        },
+        {
+          "name": "creativity",
+          "type": "INT",
+          "link": 5,
+          "widget": {
+            "name": "creativity"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KandinskyImageSRUpscale"
+      },
+      "widgets_values": [
+        "x2",
+        4
+      ]
+    },
+    {
+      "id": 13,
+      "type": "StimmaImageOutput",
+      "pos": [
+        300,
+        -200
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        },
+        {
+          "name": "_stimma_output_dir",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_stimma_output_dir"
+          }
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "StimmaImageOutput"
+      },
+      "widgets_values": [
+        "Stimma",
+        ""
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      3,
+      0,
+      10,
+      0,
+      "INT"
+    ],
+    [
+      2,
+      11,
+      0,
+      12,
+      0,
+      "KANDINSKY_IMAGESR_MODEL"
+    ],
+    [
+      3,
+      2,
+      0,
+      12,
+      1,
+      "IMAGE"
+    ],
+    [
+      4,
+      10,
+      0,
+      12,
+      2,
+      "*"
+    ],
+    [
+      5,
+      4,
+      0,
+      12,
+      3,
+      "INT"
+    ],
+    [
+      6,
+      12,
+      0,
+      13,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8,
+      "offset": [
+        1000,
+        500
+      ]
+    }
+  },
+  "version": 0.4
+}

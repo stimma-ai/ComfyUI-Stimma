@@ -47,6 +47,14 @@ for _class_type in ("FB_Qwen3TTSCustomVoice", "FB_Qwen3TTSVoiceDesign", "FB_Qwen
         "title": "Qwen3-TTS",
     }
 
+# Kandinsky's official packs install by Comfy Registry id: the video pack lives
+# in a subfolder of its repository, so a clone of the repo would not load. The
+# extension map also attributes these class names to an unrelated pack.
+for _class_type in ("LoadKandinskyImageSR", "KandinskyImageSRUpscale"):
+    _PACK_OVERRIDES[_class_type] = {"url": "kandinsky-imagesr", "title": "Kandinsky ImageSR 2.0"}
+for _class_type in ("Kandinsky6SRVAELoader", "Kandinsky6LatentUpscalerLoader", "Kandinsky6VSRUpscale"):
+    _PACK_OVERRIDES[_class_type] = {"url": "kandinsky6-sr", "title": "Kandinsky6 SR"}
+
 _node_map: Dict[str, Any] = {"loaded_at": 0, "by_class": {}}
 
 
@@ -256,5 +264,7 @@ async def install_pack(url: str, log) -> None:
 
 
 def manual_instructions(url: str) -> str:
+    if "/" not in url:  # a Comfy Registry id, not a repository
+        return f"comfy node registry-install {url}"
     base = comfy_base_path() or "<ComfyUI>"
     return f"cd {os.path.join(base, 'custom_nodes')} && git clone {url}"

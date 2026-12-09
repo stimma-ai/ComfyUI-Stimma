@@ -1,0 +1,1021 @@
+{
+ "StimmaToolInfo": {
+  "input": {
+   "required": {
+    "slug": [
+     "STRING",
+     {
+      "default": "my-tool"
+     }
+    ],
+    "display_name": [
+     "STRING",
+     {
+      "default": "My Tool"
+     }
+    ],
+    "task_types": [
+     "STRING",
+     {
+      "default": "text-to-image"
+     }
+    ],
+    "badges": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   },
+   "optional": {
+    "model_vendor": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "model": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "slug",
+    "display_name",
+    "task_types",
+    "badges",
+    "description"
+   ],
+   "optional": [
+    "model_vendor",
+    "model",
+    "instructions"
+   ]
+  },
+  "is_input_list": false,
+  "output": [],
+  "output_is_list": [],
+  "output_name": [],
+  "name": "StimmaToolInfo",
+  "display_name": "Stimma Tool Info",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma",
+  "output_node": true,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaImageParam": {
+  "input": {
+   "required": {
+    "image": [
+     [],
+     {
+      "image_upload": true
+     }
+    ],
+    "required": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "controlnet_types": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": false
+     }
+    ],
+    "ui_control": [
+     [
+      "image_picker",
+      "video_frame_picker"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   },
+   "optional": {
+    "allow_prep": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "image",
+    "required",
+    "controlnet_types",
+    "ui_control",
+    "ui_order"
+   ],
+   "optional": [
+    "allow_prep",
+    "instructions"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "IMAGE",
+   "MASK"
+  ],
+  "output_is_list": [
+   false,
+   false
+  ],
+  "output_name": [
+   "image",
+   "mask"
+  ],
+  "name": "StimmaImageParam",
+  "display_name": "Stimma Image",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaVideoParam": {
+  "input": {
+   "required": {
+    "video": [
+     []
+    ],
+    "required": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "ui_control": [
+     [
+      "video_picker"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ],
+    "target_fps": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 240
+     }
+    ]
+   },
+   "optional": {
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "video",
+    "required",
+    "ui_control",
+    "ui_order",
+    "target_fps"
+   ],
+   "optional": [
+    "instructions"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "IMAGE",
+   "INT",
+   "AUDIO"
+  ],
+  "output_is_list": [
+   false,
+   false,
+   false
+  ],
+  "output_name": [
+   "frames",
+   "fps",
+   "audio"
+  ],
+  "name": "StimmaVideoParam",
+  "display_name": "Stimma Video",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaIntParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "steps"
+     }
+    ],
+    "value": [
+     "INT",
+     {
+      "default": 20,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "minimum": [
+     "INT",
+     {
+      "default": 1,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "maximum": [
+     "INT",
+     {
+      "default": 150,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "step": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 1000,
+      "display": "number"
+     }
+    ],
+    "ui_control": [
+     [
+      "input",
+      "slider",
+      "upscale_resolution"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "ui_format": [
+     [
+      "",
+      "percent",
+      "seconds"
+     ]
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "name",
+    "value",
+    "minimum",
+    "maximum",
+    "step",
+    "ui_control",
+    "ui_order",
+    "ui_description",
+    "ui_format"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "INT"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "value"
+  ],
+  "name": "StimmaIntParam",
+  "display_name": "Stimma Int",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaImageOutput": {
+  "input": {
+   "required": {
+    "images": [
+     "IMAGE"
+    ],
+    "filename_prefix": [
+     "STRING",
+     {
+      "default": "Stimma"
+     }
+    ]
+   },
+   "optional": {
+    "_stimma_output_dir": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ]
+   },
+   "hidden": {
+    "prompt": "PROMPT",
+    "extra_pnginfo": "EXTRA_PNGINFO"
+   }
+  },
+  "input_order": {
+   "required": [
+    "images",
+    "filename_prefix"
+   ],
+   "optional": [
+    "_stimma_output_dir"
+   ],
+   "hidden": [
+    "prompt",
+    "extra_pnginfo"
+   ]
+  },
+  "is_input_list": false,
+  "output": [],
+  "output_is_list": [],
+  "output_name": [],
+  "name": "StimmaImageOutput",
+  "display_name": "Stimma Image Output",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Outputs",
+  "output_node": true,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaVideoOutput": {
+  "input": {
+   "required": {
+    "frames": [
+     "IMAGE"
+    ],
+    "fps": [
+     "INT",
+     {
+      "default": 16,
+      "min": 1,
+      "max": 120
+     }
+    ],
+    "filename_prefix": [
+     "STRING",
+     {
+      "default": "Stimma"
+     }
+    ]
+   },
+   "optional": {
+    "audio": [
+     "AUDIO"
+    ],
+    "generate_audio": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "_stimma_output_dir": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "remove_audio": [
+     "BOOLEAN",
+     {
+      "default": false
+     }
+    ],
+    "sidecars": [
+     "STIMMA_SIDECARS"
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "frames",
+    "fps",
+    "filename_prefix"
+   ],
+   "optional": [
+    "audio",
+    "generate_audio",
+    "_stimma_output_dir",
+    "remove_audio",
+    "sidecars"
+   ]
+  },
+  "is_input_list": false,
+  "output": [],
+  "output_is_list": [],
+  "output_name": [],
+  "name": "StimmaVideoOutput",
+  "display_name": "Stimma Video Output",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Outputs",
+  "output_node": true,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "ComfyNumberConvert": {
+  "input": {
+   "required": {
+    "value": [
+     "INT,FLOAT,STRING,BOOLEAN",
+     {
+      "display_name": "value"
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "value"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "FLOAT",
+   "INT"
+  ],
+  "output_is_list": [
+   false,
+   false
+  ],
+  "output_name": [
+   "FLOAT",
+   "INT"
+  ],
+  "output_tooltips": [
+   null,
+   null
+  ],
+  "output_matchtypes": null,
+  "name": "ComfyNumberConvert",
+  "display_name": "Convert Number",
+  "description": "",
+  "python_module": "comfy_extras.nodes_number_convert",
+  "category": "utilities",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": [
+   "int to float",
+   "float to int",
+   "number convert",
+   "int2float",
+   "float2int",
+   "cast",
+   "parse number",
+   "string to number",
+   "bool to int"
+  ],
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "UNETLoader": {
+  "input": {
+   "required": {
+    "unet_name": [
+     []
+    ],
+    "weight_dtype": [
+     [
+      "default",
+      "fp8_e4m3fn",
+      "fp8_e4m3fn_fast",
+      "fp8_e5m2"
+     ],
+     {
+      "advanced": true
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "unet_name",
+    "weight_dtype"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "MODEL"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "MODEL"
+  ],
+  "name": "UNETLoader",
+  "display_name": "Load Diffusion Model",
+  "description": "",
+  "python_module": "nodes",
+  "category": "model/loaders",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "Kandinsky6SRVAELoader": {
+  "input": {
+   "required": {
+    "kvae_checkpoint": [
+     [],
+     {
+      "tooltip": "SR Diffusers bundle: vae/diffusion_pytorch_model.safetensors with config.json."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "kvae_checkpoint"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "K6_SR_VAE"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "sr_vae"
+  ],
+  "name": "Kandinsky6SRVAELoader",
+  "display_name": "Kandinsky6 SR VAE Loader",
+  "description": "",
+  "python_module": "custom_nodes.kandinsky6-sr",
+  "category": "Kandinsky6 SR",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "Kandinsky6LatentUpscalerLoader": {
+  "input": {
+   "required": {
+    "latent_upscaler_checkpoint": [
+     [],
+     {
+      "tooltip": "SR Diffusers bundle: latent_upscaler/diffusion_pytorch_model.safetensors with config.json."
+     }
+    ],
+    "target_scale": [
+     [
+      "2x",
+      "4x"
+     ],
+     {
+      "default": "2x",
+      "tooltip": "Entry to load from the Diffusers bank: 2x for 2x/2.25x VSR, 4x for 4x VSR."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "latent_upscaler_checkpoint",
+    "target_scale"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "K6_LATENT_UPSCALER"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "latent_upscaler"
+  ],
+  "name": "Kandinsky6LatentUpscalerLoader",
+  "display_name": "Kandinsky6 SR Latent Upscaler Loader",
+  "description": "",
+  "python_module": "custom_nodes.kandinsky6-sr",
+  "category": "Kandinsky6 SR",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "Kandinsky6VSRUpscale": {
+  "input": {
+   "required": {
+    "sr_model": [
+     "MODEL",
+     {
+      "tooltip": "SR DiT from Load Diffusion Model."
+     }
+    ],
+    "sr_vae": [
+     "K6_SR_VAE"
+    ],
+    "images": [
+     "IMAGE"
+    ],
+    "seed": [
+     "INT",
+     {
+      "default": 42,
+      "min": 0,
+      "max": 18446744073709551615,
+      "control_after_generate": true
+     }
+    ],
+    "steps": [
+     "INT",
+     {
+      "default": 5,
+      "min": 2,
+      "max": 100,
+      "tooltip": "Grid points of the flow-matching checkpoint; the distilled one runs its trained steps."
+     }
+    ],
+    "tiles_batch_size": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 16
+     }
+    ],
+    "scale": [
+     [
+      "2.25x",
+      "2x",
+      "4x"
+     ],
+     {
+      "default": "2.25x"
+     }
+    ],
+    "overlap": [
+     "FLOAT",
+     {
+      "default": 0.2,
+      "min": 0.0,
+      "max": 0.95,
+      "step": 0.01
+     }
+    ],
+    "frame_rate": [
+     "FLOAT",
+     {
+      "default": 24.0,
+      "min": 1.0,
+      "max": 240.0
+     }
+    ],
+    "target_resolution": [
+     [
+      "none",
+      "2k",
+      "fullhd",
+      "hd"
+     ],
+     {
+      "default": "none"
+     }
+    ]
+   },
+   "optional": {
+    "latent_upscaler": [
+     "K6_LATENT_UPSCALER",
+     {
+      "tooltip": "Weights matching the scale (x2 for 2x and 2.25x). Omit for the pixel route."
+     }
+    ],
+    "audio": [
+     "AUDIO"
+    ],
+    "use_nabla": [
+     "BOOLEAN",
+     {
+      "default": false,
+      "tooltip": "Enable sparse NABLA attention (compiles kernels on first use). Off uses ComfyUI's selected attention backend without NABLA warmup."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "sr_model",
+    "sr_vae",
+    "images",
+    "seed",
+    "steps",
+    "tiles_batch_size",
+    "scale",
+    "overlap",
+    "frame_rate",
+    "target_resolution"
+   ],
+   "optional": [
+    "latent_upscaler",
+    "audio",
+    "use_nabla"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "IMAGE",
+   "FLOAT",
+   "AUDIO"
+  ],
+  "output_is_list": [
+   false,
+   false,
+   false
+  ],
+  "output_name": [
+   "images",
+   "frame_rate",
+   "audio"
+  ],
+  "name": "Kandinsky6VSRUpscale",
+  "display_name": "Kandinsky6 SR Upscale",
+  "description": "Upscale video by x2, x2.25 or x4. Frames are aligned to the model's 361-frame (15 s) budget at up to 24 fps; the audio is trimmed to the output duration.",
+  "python_module": "custom_nodes.kandinsky6-sr",
+  "category": "Kandinsky6 SR",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "KandinskyImageSRUpscale": {
+  "input": {
+   "required": {
+    "imagesr_model": [
+     "KANDINSKY_IMAGESR_MODEL",
+     {}
+    ],
+    "image": [
+     "IMAGE",
+     {}
+    ],
+    "scale": [
+     "COMBO",
+     {
+      "default": "x4",
+      "multiselect": false,
+      "options": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    ],
+    "creativity": [
+     "INT",
+     {
+      "default": 4,
+      "min": 0,
+      "max": 8
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "imagesr_model",
+    "image",
+    "scale",
+    "creativity"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "IMAGE"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "image"
+  ],
+  "output_tooltips": [
+   null
+  ],
+  "output_matchtypes": null,
+  "name": "KandinskyImageSRUpscale",
+  "display_name": "Upscale with Kandinsky ImageSR 2.0",
+  "description": "",
+  "python_module": "custom_nodes.kandinsky-imagesr",
+  "category": "Kandinsky/ImageSR",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "LoadKandinskyImageSR": {
+  "input": {
+   "required": {
+    "model": [
+     "STRING",
+     {
+      "tooltip": "Hugging Face model ID or local bundle",
+      "default": "kandinskylab/Kandinsky-ImageSR-2.0",
+      "multiline": false
+     }
+    ],
+    "transformer_weights": [
+     "STRING",
+     {
+      "tooltip": "Optional ImageSR GGUF, INT8 ConvRot or FP8 transformer",
+      "default": "",
+      "multiline": false
+     }
+    ],
+    "compile_vae_decoder": [
+     "BOOLEAN",
+     {
+      "tooltip": "Compile the decoder on the first run",
+      "default": false
+     }
+    ]
+   },
+   "optional": {
+    "compile_vae_encoder": [
+     "BOOLEAN",
+     {
+      "tooltip": "Compile the VAE encoder on the first run",
+      "default": false
+     }
+    ],
+    "compile_dit": [
+     "BOOLEAN",
+     {
+      "tooltip": "Compile the repeated transformer blocks",
+      "default": false
+     }
+    ],
+    "attention": [
+     "COMBO",
+     {
+      "tooltip": "PyTorch SDPA by default. Select FlashAttention-3 on a supported Hopper GPU",
+      "default": "native",
+      "multiselect": false,
+      "options": [
+       "auto",
+       "flash",
+       "flash3",
+       "native"
+      ]
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "model",
+    "transformer_weights",
+    "compile_vae_decoder"
+   ],
+   "optional": [
+    "compile_vae_encoder",
+    "compile_dit",
+    "attention"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "KANDINSKY_IMAGESR_MODEL"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "imagesr_model"
+  ],
+  "output_tooltips": [
+   null
+  ],
+  "output_matchtypes": null,
+  "name": "LoadKandinskyImageSR",
+  "display_name": "Load Kandinsky ImageSR 2.0",
+  "description": "",
+  "python_module": "custom_nodes.kandinsky-imagesr",
+  "category": "Kandinsky/ImageSR",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "StimmaIntToChoice": {
+  "input": {
+   "required": {
+    "value": [
+     "INT",
+     {
+      "default": 2
+     }
+    ],
+    "template": [
+     "STRING",
+     {
+      "default": "{}"
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "value",
+    "template"
+   ]
+  },
+  "output": [
+   "*"
+  ],
+  "output_name": [
+   "choice"
+  ],
+  "name": "StimmaIntToChoice",
+  "category": "Stimma/Utils",
+  "output_node": false
+ }
+}

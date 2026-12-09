@@ -2494,6 +2494,201 @@
       "size": 127759784,
       "sha256": "7b8b8c99275fd5c4501b0589cc7b4c4506456a5df83160ef4e207e147b30f714",
       "gated": false
+    },
+    "Kandinsky-ImageSR-2.0/model_index.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-ImageSR-2.0",
+        "path": "model_index.json",
+        "revision": "44f95143faaac940723baba66e82ad01e8f0cba7"
+      },
+      "used_by": [
+        "Stimma-Kandinsky-ImageSR-2.0.json"
+      ],
+      "size": 477,
+      "sha256": "30b0f0c5820935680b243b3b1e388cc57db06f2cfa2d41f091ebcb99b29bbab7",
+      "gated": false
+    },
+    "Kandinsky-ImageSR-2.0/transformer/config.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-ImageSR-2.0",
+        "path": "transformer/config.json",
+        "revision": "44f95143faaac940723baba66e82ad01e8f0cba7"
+      },
+      "used_by": [
+        "Stimma-Kandinsky-ImageSR-2.0.json"
+      ],
+      "size": 737,
+      "sha256": "6ea93df1a9e2279ca858862bbe1b03b1c3fa4568c1c26961022005b0b550bf9f",
+      "gated": false
+    },
+    "Kandinsky-ImageSR-2.0/transformer/diffusion_pytorch_model.safetensors": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-ImageSR-2.0",
+        "path": "transformer/diffusion_pytorch_model.safetensors",
+        "revision": "44f95143faaac940723baba66e82ad01e8f0cba7"
+      },
+      "used_by": [
+        "Stimma-Kandinsky-ImageSR-2.0.json"
+      ],
+      "size": 7929931224,
+      "sha256": "ec04f8d456b197bb0281d0ea7bb263f096d4ba3899233fa5c2ff8aceea8796af",
+      "gated": false
+    },
+    "Kandinsky-ImageSR-2.0/vae/config.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-ImageSR-2.0",
+        "path": "vae/config.json",
+        "revision": "44f95143faaac940723baba66e82ad01e8f0cba7"
+      },
+      "used_by": [
+        "Stimma-Kandinsky-ImageSR-2.0.json"
+      ],
+      "size": 824,
+      "sha256": "d37d708148a6d63f00080f2e9ab67904de8a52cb75b2601b1ca9dbd3674850a1",
+      "gated": false
+    },
+    "Kandinsky-ImageSR-2.0/vae/diffusion_pytorch_model.safetensors": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-ImageSR-2.0",
+        "path": "vae/diffusion_pytorch_model.safetensors",
+        "revision": "44f95143faaac940723baba66e82ad01e8f0cba7"
+      },
+      "used_by": [
+        "Stimma-Kandinsky-ImageSR-2.0.json"
+      ],
+      "size": 167666902,
+      "sha256": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/model_index.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "model_index.json",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 359,
+      "sha256": "74ab5c1f007a9cb73d11745d1b0562b71ba44d02cb3c5f6f6724fd7168248d74",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/scheduler/scheduler_config.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "scheduler/scheduler_config.json",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 231,
+      "sha256": "87ee87edb6683c2044bca8776d40fd8d3ee55f03e4b5a347f01b0f79d05fb99f",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/transformer/config.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "transformer/config.json",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 1214,
+      "sha256": "9771f94254e0772531d2dec4ce7eb5781a883733d0be79dc1f6e18ff2f8e9509",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/transformer/diffusion_pytorch_model.safetensors": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "transformer/diffusion_pytorch_model.safetensors",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 3187645192,
+      "sha256": "e7213abb92ce6bfb9546dd6294465eece61eabaaa8df48883ceb3631662b739c",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/vae/config.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "vae/config.json",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 569,
+      "sha256": "48e9f4a5f8e911d6abf37126d46de0527e9b32c97df150b0eed046bbeb5d6f9c",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/vae/diffusion_pytorch_model.safetensors": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "vae/diffusion_pytorch_model.safetensors",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 6955556660,
+      "sha256": "079413ec24542e5c20bd98e6a49a82c0a1f3e64add1c2fc12eff3fdfe6498bf8",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/latent_upscaler/config.json": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "latent_upscaler/config.json",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 2258,
+      "sha256": "a459869598068c6f075c19b9fbb8ebaf62b24b8db848d49640949eaa3726f636",
+      "gated": false
+    },
+    "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/latent_upscaler/diffusion_pytorch_model.safetensors": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+        "path": "latent_upscaler/diffusion_pytorch_model.safetensors",
+        "revision": "8e0e442f31ddb946d5249da15f4d4ab1eff3bbb4"
+      },
+      "used_by": [
+        "Stimma-Kandinsky6-VSR.json"
+      ],
+      "size": 7308101968,
+      "sha256": "ee43faf02cda418cf368a9c391e27f90045b440d16088ad0c3d1a04b763dcd91",
+      "gated": false
     }
   },
   "unresolved": [

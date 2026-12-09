@@ -1,0 +1,733 @@
+{
+  "id": "9b3e5d71-6a2c-4f84-b1d7-3e8a0c5f2b96",
+  "revision": 0,
+  "last_node_id": 17,
+  "last_link_id": 14,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "StimmaToolInfo",
+      "pos": [
+        -900,
+        -400
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "StimmaToolInfo"
+      },
+      "widgets_values": [
+        "kandinsky6-vsr",
+        "Kandinsky 6 Video Upscale",
+        "upscale-video",
+        "Open Weights",
+        "Upscale a video 2x or 4x with Kandinsky 6.0 Video Super-Resolution, keeping its sound.",
+        "kandinskylab",
+        "kandinsky-6.0-vsr-2.0",
+        "Upscales a video by exactly 2x or 4x in width and height and keeps its sound. Only the first 15 seconds are upscaled, at no more than 24 frames per second: longer clips are cut, faster ones are reduced to 24 fps, and up to 7 trailing frames may be dropped. Split longer videos into parts."
+      ]
+    },
+    {
+      "id": 2,
+      "type": "StimmaVideoParam",
+      "pos": [
+        -900,
+        -100
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "links": [
+            7
+          ]
+        },
+        {
+          "name": "fps",
+          "type": "INT",
+          "links": [
+            8
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaVideoParam"
+      },
+      "widgets_values": [
+        "input.mp4",
+        true,
+        "video_picker",
+        1,
+        0,
+        ""
+      ]
+    },
+    {
+      "id": 3,
+      "type": "StimmaIntParam",
+      "pos": [
+        -900,
+        150
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaIntParam"
+      },
+      "widgets_values": [
+        "scale_factor",
+        2,
+        2,
+        4,
+        2,
+        "upscale_resolution",
+        11,
+        "Upscale factor",
+        ""
+      ]
+    },
+    {
+      "id": 10,
+      "type": "StimmaIntToChoice",
+      "pos": [
+        -500,
+        150
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "link": 1,
+          "widget": {
+            "name": "value"
+          }
+        },
+        {
+          "name": "template",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "template"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "choice",
+          "type": "*",
+          "links": [
+            2,
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaIntToChoice"
+      },
+      "widgets_values": [
+        2,
+        "{}x"
+      ]
+    },
+    {
+      "id": 11,
+      "type": "UNETLoader",
+      "pos": [
+        -500,
+        -500
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "unet_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "unet_name"
+          }
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "weight_dtype"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/transformer/diffusion_pytorch_model.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 12,
+      "type": "Kandinsky6SRVAELoader",
+      "pos": [
+        -500,
+        -350
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "kvae_checkpoint",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "kvae_checkpoint"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sr_vae",
+          "type": "K6_SR_VAE",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Kandinsky6SRVAELoader"
+      },
+      "widgets_values": [
+        "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/vae/diffusion_pytorch_model.safetensors"
+      ]
+    },
+    {
+      "id": 13,
+      "type": "Kandinsky6LatentUpscalerLoader",
+      "pos": [
+        -500,
+        -200
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "latent_upscaler_checkpoint",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "latent_upscaler_checkpoint"
+          }
+        },
+        {
+          "name": "target_scale",
+          "type": "COMBO",
+          "link": 3,
+          "widget": {
+            "name": "target_scale"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "latent_upscaler",
+          "type": "K6_LATENT_UPSCALER",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Kandinsky6LatentUpscalerLoader"
+      },
+      "widgets_values": [
+        "Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/latent_upscaler/diffusion_pytorch_model.safetensors",
+        "2x"
+      ]
+    },
+    {
+      "id": 14,
+      "type": "ComfyNumberConvert",
+      "pos": [
+        -500,
+        350
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT,FLOAT,STRING,BOOLEAN",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": [
+            9
+          ]
+        },
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ComfyNumberConvert"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 15,
+      "type": "Kandinsky6VSRUpscale",
+      "pos": [
+        -100,
+        -300
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "sr_model",
+          "type": "MODEL",
+          "link": 4
+        },
+        {
+          "name": "sr_vae",
+          "type": "K6_SR_VAE",
+          "link": 5
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 7
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "seed"
+          }
+        },
+        {
+          "name": "steps",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "steps"
+          }
+        },
+        {
+          "name": "tiles_batch_size",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "tiles_batch_size"
+          }
+        },
+        {
+          "name": "scale",
+          "type": "COMBO",
+          "link": 2,
+          "widget": {
+            "name": "scale"
+          }
+        },
+        {
+          "name": "overlap",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "overlap"
+          }
+        },
+        {
+          "name": "frame_rate",
+          "type": "FLOAT",
+          "link": 9,
+          "widget": {
+            "name": "frame_rate"
+          }
+        },
+        {
+          "name": "target_resolution",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "target_resolution"
+          }
+        },
+        {
+          "name": "latent_upscaler",
+          "type": "K6_LATENT_UPSCALER",
+          "link": 6
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 10
+        },
+        {
+          "name": "use_nabla",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "use_nabla"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            11
+          ]
+        },
+        {
+          "name": "frame_rate",
+          "type": "FLOAT",
+          "links": [
+            12
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Kandinsky6VSRUpscale"
+      },
+      "widgets_values": [
+        42,
+        "fixed",
+        5,
+        1,
+        "2x",
+        0.2,
+        24,
+        "none",
+        false
+      ]
+    },
+    {
+      "id": 16,
+      "type": "ComfyNumberConvert",
+      "pos": [
+        300,
+        0
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT,FLOAT,STRING,BOOLEAN",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": []
+        },
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ComfyNumberConvert"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 17,
+      "type": "StimmaVideoOutput",
+      "pos": [
+        600,
+        -300
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "link": 11
+        },
+        {
+          "name": "fps",
+          "type": "INT",
+          "link": 13,
+          "widget": {
+            "name": "fps"
+          }
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 14
+        },
+        {
+          "name": "generate_audio",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "generate_audio"
+          }
+        },
+        {
+          "name": "_stimma_output_dir",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_stimma_output_dir"
+          }
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "StimmaVideoOutput"
+      },
+      "widgets_values": [
+        24,
+        "Stimma",
+        true,
+        ""
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      3,
+      0,
+      10,
+      0,
+      "INT"
+    ],
+    [
+      2,
+      10,
+      0,
+      15,
+      6,
+      "*"
+    ],
+    [
+      3,
+      10,
+      0,
+      13,
+      1,
+      "*"
+    ],
+    [
+      4,
+      11,
+      0,
+      15,
+      0,
+      "MODEL"
+    ],
+    [
+      5,
+      12,
+      0,
+      15,
+      1,
+      "K6_SR_VAE"
+    ],
+    [
+      6,
+      13,
+      0,
+      15,
+      10,
+      "K6_LATENT_UPSCALER"
+    ],
+    [
+      7,
+      2,
+      0,
+      15,
+      2,
+      "IMAGE"
+    ],
+    [
+      8,
+      2,
+      1,
+      14,
+      0,
+      "INT"
+    ],
+    [
+      9,
+      14,
+      0,
+      15,
+      8,
+      "FLOAT"
+    ],
+    [
+      10,
+      2,
+      2,
+      15,
+      11,
+      "AUDIO"
+    ],
+    [
+      11,
+      15,
+      0,
+      17,
+      0,
+      "IMAGE"
+    ],
+    [
+      12,
+      15,
+      1,
+      16,
+      0,
+      "FLOAT"
+    ],
+    [
+      13,
+      16,
+      1,
+      17,
+      1,
+      "INT"
+    ],
+    [
+      14,
+      15,
+      2,
+      17,
+      3,
+      "AUDIO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8,
+      "offset": [
+        1000,
+        500
+      ]
+    }
+  },
+  "version": 0.4
+}

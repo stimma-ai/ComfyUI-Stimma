@@ -185,3 +185,28 @@ class StimmaBoolParam:
 
     def execute(self, name, value, ui_order, ui_description):
         return (value,)
+
+
+class StimmaIntToChoice:
+    """Format an integer into a node's choice label, e.g. scale 2 -> "x2" or "2x".
+
+    Lets a numeric Stimma param (such as the upscale picker's scale_factor) drive
+    a COMBO input whose options are text labels.
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "value": ("INT", {"default": 2, "min": -2147483648, "max": 2147483647}),
+                "template": ("STRING", {"default": "{}"}),
+            },
+        }
+
+    RETURN_TYPES = ("*",)
+    RETURN_NAMES = ("choice",)
+    FUNCTION = "execute"
+    CATEGORY = "Stimma/Utils"
+
+    def execute(self, value, template):
+        return (template.format(value),)

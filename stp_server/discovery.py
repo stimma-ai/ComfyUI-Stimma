@@ -317,6 +317,9 @@ def _folder_for_combo(combo_values: list) -> Optional[str]:
 # (e.g. the list is empty because nothing is installed yet).
 _LOADER_FOLDER_HINTS = {
     ("UNETLoader", "unet_name"): "diffusion_models",
+    # Kandinsky 6 SR lists Diffusers bundle components from diffusion_models.
+    ("Kandinsky6SRVAELoader", "kvae_checkpoint"): "diffusion_models",
+    ("Kandinsky6LatentUpscalerLoader", "latent_upscaler_checkpoint"): "diffusion_models",
     ("UnetLoaderGGUF", "unet_name"): "diffusion_models",
     ("CheckpointLoaderSimple", "ckpt_name"): "checkpoints",
     ("CheckpointLoader", "ckpt_name"): "checkpoints",
@@ -366,6 +369,45 @@ def _guess_folder(class_type: str, input_name: str, combo_values: Optional[list]
     if "unet" in low or "diffusion" in low:
         return "diffusion_models"
     return None
+
+
+# Diffusers-layout bundles a node reads by folder, beside or instead of a model
+# dropdown. Their files are setup dependencies like any other model (the
+# manifest has their sources). Kandinsky 6 SR's weights already come through
+# its loader dropdowns, so only its configs are listed. The ImageSR loader takes
+# a Hub id or a folder path; once the bundle is complete, the managed copy
+# replaces the Hub id so the node never downloads into the Hugging Face cache.
+_IMAGESR_HUB_ID = "kandinskylab/Kandinsky-ImageSR-2.0"
+_DIFFUSERS_BUNDLES = {
+    "LoadKandinskyImageSR": ("Kandinsky-ImageSR-2.0", (
+        "model_index.json", "transformer/config.json", "transformer/diffusion_pytorch_model.safetensors",
+        "vae/config.json", "vae/diffusion_pytorch_model.safetensors",
+    )),
+    "Kandinsky6VSRUpscale": ("Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers", (
+        "model_index.json", "scheduler/scheduler_config.json", "transformer/config.json",
+        "vae/config.json", "latent_upscaler/config.json",
+    )),
+}
+
+
+def _diffusers_bundle_issues(class_type, node_inputs, optional, seen, warnings, issues):
+    import folder_paths
+    name, files = _DIFFUSERS_BUNDLES[class_type]
+    roots = list(folder_paths.get_folder_paths("diffusion_models") or [])
+    present = {f for f in files if any(os.path.isfile(os.path.join(r, name, f)) for r in roots)}
+    complete = next((os.path.join(r, name) for r in roots
+                     if all(os.path.isfile(os.path.join(r, name, f)) for f in files)), None)
+    if complete and class_type == "LoadKandinskyImageSR" and node_inputs.get("model") == _IMAGESR_HUB_ID:
+        node_inputs["model"] = complete
+    for f in files:
+        filename = f"{name}/{f}"
+        if f in present or filename in seen:
+            continue
+        seen.add(filename)
+        if not optional:
+            warnings.append(f"missing model: {filename}")
+        issues.append({"kind": "missing_model", "name": filename, "folder": "diffusion_models",
+                       "class_type": class_type, "optional": optional})
 
 
 def _validate_workflow(
@@ -433,6 +475,13 @@ def _validate_workflow(
                     issues.append({"kind": "missing_model", "name": dependency["filename"],
                                    "folder": dependency["folder"], "class_type": class_type,
                                    "optional": optional})
+            except ImportError:
+                pass  # Offline workflow inspection has no ComfyUI filesystem.
+
+        if class_type in _DIFFUSERS_BUNDLES and class_type in object_info:
+            try:
+                _diffusers_bundle_issues(class_type, node_data.setdefault("inputs", {}),
+                                         str(node_id) in optional_nodes, seen_missing_models, warnings, issues)
             except ImportError:
                 pass  # Offline workflow inspection has no ComfyUI filesystem.
 
