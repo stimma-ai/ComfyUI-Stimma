@@ -19,6 +19,7 @@ from .params import (
     StimmaResolutionParam,
     StimmaBoolParam,
     StimmaDurationToFrames,
+    StimmaIntToChoice,
 )
 from .loras import StimmaLoraLoader, StimmaPairedLoraLoader
 from .checkpoints import StimmaCheckpointLoader
@@ -63,6 +64,7 @@ NODE_CLASS_MAPPINGS = {
     "StimmaResolutionParam": StimmaResolutionParam,
     "StimmaBoolParam": StimmaBoolParam,
     "StimmaDurationToFrames": StimmaDurationToFrames,
+    "StimmaIntToChoice": StimmaIntToChoice,
     "StimmaLoraLoader": StimmaLoraLoader,
     "StimmaPairedLoraLoader": StimmaPairedLoraLoader,
     "StimmaCheckpointLoader": StimmaCheckpointLoader,
@@ -103,6 +105,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "StimmaResolutionParam": "Stimma Resolution",
     "StimmaBoolParam": "Stimma Bool",
     "StimmaDurationToFrames": "Stimma Duration to Frames",
+    "StimmaIntToChoice": "Stimma Int to Choice",
     "StimmaLoraLoader": "Stimma LoRA Loader",
     "StimmaPairedLoraLoader": "Stimma Paired LoRA Loader",
     "StimmaCheckpointLoader": "Stimma Checkpoint Loader",

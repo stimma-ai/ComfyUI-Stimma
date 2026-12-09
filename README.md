@@ -375,6 +375,29 @@ Requires ComfyUI v0.45.0 or later (native `RelayVSRConditioning` and
 4x files fails. Downloads and hashes are in the manager manifest. The weights
 are Apache-2.0.
 
+## Kandinsky upscaling
+
+`Kandinsky ImageSR 2.0` (`kandinsky-imagesr-2`, `upscale-image`) upscales one
+image 2x or 4x with Kandinsky Lab's one-step diffusion upscaler. `creativity`
+(0–8, default 4) sets how much new detail it may invent; keep it low for faces,
+text and logos. `Kandinsky 6 Video Upscale` (`kandinsky6-vsr`, `upscale-video`)
+upscales a video 2x or 4x and keeps its sound. Clips above 24 fps are reduced
+to 24 fps, and only the first 361 frames (about 15 seconds at 24 fps) are
+upscaled, trimmed to a 1 + 8k frame count. Both use the upscale picker (`scale_factor` 2 or 4).
+
+Each needs Kandinsky Lab's official ComfyUI pack, which the manager installs by
+Comfy Registry id: `kandinsky-imagesr` (Diffusers 0.41 or later, a CUDA GPU
+with native bfloat16) and `kandinsky6-sr`. The weights are MIT-licensed
+Diffusers bundles under `diffusion_models/`: `Kandinsky-ImageSR-2.0` (8.1 GB)
+and `Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers` (17.5 GB), with every file
+in the manager manifest. Without the managed ImageSR copy, its loader falls back
+to downloading the model into the Hugging Face cache on first use.
+
+The video model peaks above 24 GB of VRAM (25.8 GiB in Kandinsky Lab's own
+benchmark), so it fails on 24 GB cards, and it is slow: a 5-second 576×736 clip
+took about 10 minutes at 4x on an RTX PRO 6000. RelayVSR is the fast choice for
+video.
+
 ## Nodes
 
 ### Metadata
