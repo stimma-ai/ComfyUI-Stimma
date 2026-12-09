@@ -140,7 +140,10 @@ class TestKeyframes(unittest.TestCase):
         entry["file"] = "sample.safetensors"
         source = {"file": "missing-render.mp4", "from": 119/24, "length": 39/24, "at": 0, "sound": True, "sidecars": [entry]}
         kf = self.kf.LazyKeyframe(source, 24)
+        sys.modules["comfy.ldm.minimax.model"] = model
+        self.addCleanup(sys.modules.pop, "comfy.ldm.minimax.model", None)
         guide = self.kf._native_guide(kf, samples, vae, audio_vae)
+        self.assertEqual(guide["resolved_frame_index"], 0)
         self.assertTrue(torch.equal(guide["latent"], video[:, :, -12:]))
         self.assertTrue(torch.equal(guide["audio_latent"], audio[..., -65:]))
         self.assertFalse(kf._loaded)
@@ -156,6 +159,45 @@ class TestKeyframes(unittest.TestCase):
         invalid = self.kf.LazyKeyframe(source, 24)
         self.assertIsNone(self.kf._native_guide(invalid, samples, vae, audio_vae))
         self.assertEqual(invalid.usage["reason"], "invalid_state")
+
+    def test_original_state_spans_on_the_clip_grid(self):
+        video = torch.arange(1 * 24 * 47 * 2 * 2, dtype=torch.float32).reshape(1, 24, 47, 2, 2)
+        audio = torch.arange(1 * 32 * 2 * 263, dtype=torch.float32).reshape(1, 32, 2, 263)
+        samples = {"samples": types.SimpleNamespace(tensors=(video, audio))}
+        vae = types.SimpleNamespace(_stimma_h3_encoding_id="video")
+        audio_vae = types.SimpleNamespace(_stimma_h3_encoding_id="audio")
+        model = types.ModuleType("comfy.ldm.minimax.model")
+        model.FRAME_PER_TOKEN = (1, 4, 4, 4, 4)
+        sys.modules["comfy.ldm.minimax.model"] = model
+        self.addCleanup(sys.modules.pop, "comfy.ldm.minimax.model", None)
+        (bundle,) = self.kf.StimmaH3GenerationState().execute(samples, vae, audio_vae, _stimma_output_dir=self.tmp)
+        entry = bundle["sidecars"][0]
+        entry["file"] = "sample.safetensors"
+
+        def guide(start, length, at=0, sound=True, duration=0.0):
+            source = {"file": "x.mp4", "from": start / 24, "length": length / 24, "at": at, "sound": sound, "sidecars": [entry]}
+            kf = self.kf.LazyKeyframe(source, 24)
+            return self.kf._native_guide(kf, samples, vae, audio_vae, duration), kf.usage
+
+        # 158 frames (47 tokens). Tails of 22 and 73 frames: 7 and 22 tokens; audio at 5/3 latents per frame.
+        g, _ = guide(136, 22)
+        self.assertTrue(torch.equal(g["latent"], video[:, :, -7:]))
+        self.assertTrue(torch.equal(g["audio_latent"], audio[..., round(136 * 5 / 3):round(136 * 5 / 3) + round(22 * 5 / 3)]))
+        g, _ = guide(85, 73)
+        self.assertTrue(torch.equal(g["latent"], video[:, :, -22:]))
+        # A head and an interior span on 17-frame boundaries.
+        g, _ = guide(0, 22, sound=False)
+        self.assertTrue(torch.equal(g["latent"], video[:, :, :7]))
+        g, _ = guide(17, 39, sound=False)
+        self.assertTrue(torch.equal(g["latent"], video[:, :, 5:17]))
+        # Placed like a pixel guide: at the end of the output when `at` reaches the duration.
+        g, _ = guide(0, 22, at=158 / 24, sound=False, duration=158 / 24)
+        self.assertEqual(g["resolved_frame_index"], 158 - 22)
+        # Off the grid falls back to pixels.
+        for start, length in ((3, 39), (119, 38), (136, 39)):
+            g, usage = guide(start, length)
+            self.assertIsNone(g)
+            self.assertIn(usage["reason"], ("unsupported_interval", "coverage_unavailable"))
 
     def test_h3_guide_frames(self):
         self.assertEqual([self.kf._h3_guide_frames(n) for n in (1, 4, 5, 21, 22, 38, 39)], [1, 1, 5, 5, 22, 22, 39])
