@@ -295,7 +295,8 @@ class RunInPartsTests(unittest.TestCase):
         self.assertEqual(self.progress, sorted(self.progress))
         self.assertGreater(self.progress[0], 0.1)
         self.assertLessEqual(self.progress[-1], 0.9)
-        self.assertEqual(self.instance.delete_history.await_count, 5)
+        self.assertEqual(sorted(c.args[0] for c in self.instance.delete_history.await_args_list),
+                         [f"prompt-{i}" for i in range(1, 6)])
         self.assertEqual([p for p in os.listdir(tempfile.gettempdir())
                           if p.startswith("stimma_parts_") and p != os.path.basename(self.dir)
                           and os.path.getmtime(os.path.join(tempfile.gettempdir(), p)) >= self.started], [])

@@ -587,6 +587,18 @@ async def _run_in_parts(
     first = None
     position = 0
     high = [0.1]
+    # History entries of finished parts. ComfyUI writes an entry a moment after
+    # it reports the prompt done, so each is dropped once the next part is
+    # under way rather than the instant its own part finishes.
+    finished_ids: List[str] = []
+
+    async def drop_history():
+        while finished_ids:
+            queued_id = finished_ids.pop()
+            try:
+                await instance.delete_history(queued_id)
+            except Exception as e:
+                logger.warning(f"Could not delete history entry {queued_id}: {e}")
     # A tool that keeps returning less than it was sent shrinks the parts; this
     # bounds the run if it never settles.
     budget = 4 * estimated_parts(total, part_frames) + 16
@@ -613,6 +625,13 @@ async def _run_in_parts(
             progress = _PartProgress(context, position, count - drop, total, high)
             span = f"{_clock(start + drop, fps)} to {_clock(start + count, fps)}"
 
+            # The stale-file sweep at ComfyUI startup removes day-old uploads.
+            # Keep this one fresh for as long as the job is using it.
+            try:
+                os.utime(plan["path"])
+            except OSError:
+                pass
+
             for attempt in range(1, _PART_ATTEMPTS + 1):
                 shutil.rmtree(part_dir, ignore_errors=True)
                 part_ids: List[str] = []
@@ -624,13 +643,10 @@ async def _run_in_parts(
                         raise RuntimeError(f"The part of the video from {span} failed twice: {e}") from e
                     logger.warning("Part %d (%s) failed, trying it once more: %s", index + 1, span, e)
                 finally:
-                    # Nothing is read from history for a part: drop it now
-                    # rather than holding every part's entry until the end.
-                    for queued_id in part_ids:
-                        try:
-                            await instance.delete_history(queued_id)
-                        except Exception as e:
-                            logger.warning(f"Could not delete history entry {queued_id}: {e}")
+                    # Nothing is read from history for a part. Earlier parts'
+                    # entries are safe to drop by now; this one's goes next time.
+                    await drop_history()
+                    finished_ids.extend(part_ids)
 
             if not os.path.isfile(part_file):
                 raise RuntimeError(f"The part of the video from {span} produced no video")
@@ -667,17 +683,31 @@ async def _run_in_parts(
             raise RuntimeError("The video has no frames this tool can take")
 
         final_path = os.path.join(output_dir, plan["output_node"], "stimma_output_0000.mp4")
-        joined = await asyncio.to_thread(
+        join = asyncio.ensure_future(asyncio.to_thread(
             join_parts, segments, final_path,
             audio_source=plan["path"],
             time_scale=restored_rate_scale(plan["source_fps"], plan["target_fps"], plan["max_fps"]),
-        )
+        ))
+        try:
+            joined = await asyncio.shield(join)
+        except asyncio.CancelledError:
+            # The join cannot be stopped part way. Let it finish before the
+            # caller clears the job's files, so it does not write into a
+            # directory that has just been removed.
+            try:
+                await join
+            except BaseException:
+                pass
+            raise
         logger.info(
             "Joined %d parts: %d frames, %dx%d at %g fps",
             len(segments), joined["frames"], joined["width"], joined["height"], joined["fps"],
         )
     finally:
-        shutil.rmtree(parts_root, ignore_errors=True)
+        try:
+            await drop_history()
+        finally:
+            shutil.rmtree(parts_root, ignore_errors=True)
 
 
 def _cleanup_uploaded_inputs(uploaded_files: List[str]) -> None:
