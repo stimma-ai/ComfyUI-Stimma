@@ -31,7 +31,7 @@
         "Upscale a video 2x or 4x with Kandinsky 6.0 Video Super-Resolution, keeping its sound.",
         "kandinskylab",
         "kandinsky-6.0-vsr-2.0",
-        "Upscales a video by exactly 2x or 4x in width and height and keeps its sound. Clips faster than 24 frames per second are reduced to 24 fps, only the first 361 frames (about 15 seconds at 24 fps) are upscaled, and up to 7 trailing frames may be dropped. Split longer videos into parts. It is slow (minutes per few seconds of video at 4x); use the RelayVSR upscalers when speed matters."
+        "Upscales a video of any length by exactly 2x or 4x in width and height and keeps its sound. Clips faster than 25 frames per second come back at 24 or 25, and a clip under 15 seconds may lose up to 7 frames from its end. It is slow (minutes per few seconds of video at 4x), so a video of several minutes takes an hour or more; use the RelayVSR upscalers when speed matters."
       ]
     },
     {
@@ -81,6 +81,10 @@
         "video_picker",
         1,
         0,
+        "",
+        361,
+        8,
+        25,
         ""
       ]
     },

@@ -794,13 +794,22 @@ class TestAgentInstructions(unittest.TestCase):
                 order.extend(k.value for k in body.keys)
         return order
 
-    def test_instructions_is_the_last_widget(self):
+    # Widgets added after `instructions`, in the order they were appended.
+    APPENDED_AFTER_INSTRUCTIONS = {
+        "StimmaVideoParam": ["part_frames", "part_step", "max_fps", "_stimma_part"],
+    }
+
+    def test_widgets_after_instructions_are_only_ever_appended(self):
         # Widgets are positional in saved workflows; appending is the only safe change.
         for path, classes in self.INSTRUCTION_NODES.items():
             for class_name in classes:
                 order = self._widget_order(path, class_name)
-                self.assertEqual(order[-1], "instructions", class_name)
                 self.assertEqual(order.count("instructions"), 1, class_name)
+                self.assertEqual(
+                    order[order.index("instructions") + 1:],
+                    self.APPENDED_AFTER_INSTRUCTIONS.get(class_name, []),
+                    class_name,
+                )
 
     def test_instructions_reach_the_descriptor(self):
         fields = [

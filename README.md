@@ -418,9 +418,9 @@ are Apache-2.0.
 image 2x or 4x with Kandinsky Lab's one-step diffusion upscaler. `creativity`
 (0–8, default 4) sets how much new detail it may invent; keep it low for faces,
 text and logos. `Kandinsky 6 Video Upscale` (`kandinsky6-vsr`, `upscale-video`)
-upscales a video 2x or 4x and keeps its sound. Clips above 24 fps are reduced
-to 24 fps, and only the first 361 frames (about 15 seconds at 24 fps) are
-upscaled, trimmed to a 1 + 8k frame count. Both use the upscale picker (`scale_factor` 2 or 4).
+upscales a video of any length 2x or 4x and keeps its sound. The model takes
+361 frames (about 15 seconds) per run, so a longer video is [run in
+parts](#long-videos) and joined. Both use the upscale picker (`scale_factor` 2 or 4).
 
 Each needs Kandinsky Lab's official ComfyUI pack, which the manager installs by
 Comfy Registry id: `kandinsky-imagesr` (Diffusers 0.41 or later, a CUDA GPU
@@ -434,6 +434,28 @@ The video model peaks above 24 GB of VRAM (25.8 GiB in Kandinsky Lab's own
 benchmark), so it fails on 24 GB cards, and it is slow: a 5-second 576×736 clip
 took about 10 minutes at 4x on an RTX PRO 6000. RelayVSR is the fast choice for
 video.
+
+## Long videos
+
+A video workflow usually takes a bounded number of frames per run: the model
+has a frame budget, or the clip would not fit in memory as frames. Set
+`part_frames` on the workflow's **StimmaVideoParam** and Stimma runs the
+workflow once per part and joins the results. The person using the tool gives
+it a video of any length and gets one video of the same length back, with the
+original sound.
+
+| Setting | What it means |
+|---------|---------------|
+| `part_frames` | Most frames the workflow takes in one run. 0 (the default) runs the whole video at once. |
+| `part_step` | The workflow takes `part_frames`, or that less a multiple of this. A model that wants 1 + 8k frames with `part_frames` 361 uses 8. |
+| `max_fps` | Videos faster than this are brought down to it before they are cut. 0 keeps the video's own rate. |
+
+Use it only for workflows whose output lines up frame for frame with the input,
+such as upscalers and restorers, and that have one video input with a part size
+and one **StimmaVideoOutput**. Each part is processed on its own, so a workflow
+that carries a look or motion across the whole clip will show joins. A video
+that fits in one part runs once, exactly as before. If a part fails it is tried
+once more; a second failure fails the job.
 
 ## Nodes
 
@@ -454,7 +476,7 @@ Common STP task types include `text-to-image`, `image-to-image`, `text-to-video`
 | **StimmaImageParam** | Single image upload. Outputs `IMAGE` + `MASK`. |
 | **StimmaMaskParam** | Mask input tied to a source image (inpainting). Outputs `MASK` + `IMAGE`. |
 | **StimmaImagesParam** | Batch image upload. Outputs `IMAGE` batch. |
-| **StimmaVideoParam** | Video upload — loads frames. Outputs `IMAGE` batch. |
+| **StimmaVideoParam** | Video upload — loads frames. Outputs `IMAGE` batch. Set `part_frames` to [run long videos in parts](#long-videos). |
 | **StimmaVideosParam** | Batch video upload. Outputs `IMAGE` batch + `INT` fps. |
 | **StimmaSeedParam** | Seed value. Auto-randomized if not provided. Outputs `INT`. |
 | **StimmaResolutionParam** | Width/height pair with optional supported resolutions list. Outputs two `INT`s. |

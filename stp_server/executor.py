@@ -288,68 +288,31 @@ async def execute_workflow(
             else:
                 logger.warning("No Stimma output nodes — will fall back to history capture")
 
-            # Step 7: Connect the monitoring websocket BEFORE queueing.
-            # ComfyUI broadcasts execution events live; a prompt that finishes
-            # before we connect would have its "complete" signal sent to nobody,
-            # leaving the monitor to hang. Connecting first closes that race and
-            # also overlaps the (localhost) handshake with prompt validation.
+            # Step 7: Queue and monitor (see _queue_and_monitor).
             await context.report_progress(0.1)
 
             node_types = {nd.get("class_type") for nd in prompt.values()}
             logger.info(f"Prompt has {len(prompt)} nodes, class_types: {sorted(node_types)}")
 
             prompt_id = None
-            _previews_enabled = getattr(context, "preview_frames", True)
+            prompt_ids: List[str] = []
             try:
-                ws = await instance.connect_ws(preview_frames=_previews_enabled)
-                try:
-                    queue_response = await instance.queue_prompt(
-                        prompt, preview_frames=_previews_enabled
+                # Step 7.5: A video input that sets a part size is worked
+                # through in parts: the same workflow once per part, joined
+                # into one result.
+                parts = await _plan_video_parts(prompt, workflow)
+                gen_start = time.time()
+                if parts is not None:
+                    # Leaves prompt_ids empty: each part's history entry is
+                    # dropped as it lands, and capture reads the joined file.
+                    await _run_in_parts(
+                        parts, prompt, workflow, context, instance, output_dir,
+                        provider.object_info,
                     )
-                    queue_node_errors = queue_response.get("node_errors", {}) if isinstance(queue_response, dict) else {}
-                    if queue_node_errors:
-                        summary = _summarize_queue_node_errors(queue_node_errors, prompt)
-                        logger.error("ComfyUI accepted prompt with node_errors: %s", summary)
-                        raise RuntimeError(
-                            "ComfyUI prompt has node validation errors (execution may skip outputs): "
-                            f"{summary}"
-                        )
-                    prompt_id = queue_response["prompt_id"]
-                    logger.info(f"Queued prompt {prompt_id} on {instance.addr}")
-                    try:
-                        from .manage import jobs as _mjobs
-                        _mjobs.register(
-                            prompt_id,
-                            (workflow.tool_info or {}).get("display_name") or context.tool.display_name,
-                            context.request_id, instance.addr,
-                        )
-                    except Exception:
-                        pass
-
-                    # Step 8: Monitor via websocket
-                    gen_start = time.time()
-                    await _monitor_execution(ws, prompt_id, context)
-                    t_gen = time.time() - gen_start
-                except asyncio.CancelledError:
-                    if prompt_id:
-                        try:
-                            await instance.cancel_prompt(prompt_id)
-                        except Exception:
-                            logger.exception("Could not cancel ComfyUI prompt %s", prompt_id)
-                    raise
-                finally:
-                    # Tear the monitoring socket down in the background. A graceful
-                    # ws close handshake blocks until ComfyUI acks it, and ComfyUI's
-                    # event loop is busy with post-execution work for ~0.5s right
-                    # after a job finishes — so awaiting the close here would tack
-                    # that latency onto every generation. We already have the
-                    # completion signal and the output file, so let it close async.
-                    _schedule_ws_close(ws)
-                    try:
-                        from .manage import jobs as _mjobs
-                        _mjobs.unregister(prompt_id)
-                    except Exception:
-                        pass
+                else:
+                    await _queue_and_monitor(instance, prompt, context, workflow, prompt_ids)
+                t_gen = time.time() - gen_start
+                prompt_id = prompt_ids[-1] if prompt_ids else None
 
                 await context.report_progress(0.9)
 
@@ -375,16 +338,16 @@ async def execute_workflow(
                 receipt.unlink(missing_ok=True)
                 t_cap = time.time() - t_cap0
             finally:
-                # Privacy: drop the job's ComfyUI history entry (it holds the
+                # Privacy: drop the job's ComfyUI history entries (they hold the
                 # full prompt, including user text). Runs after capture — the
                 # history-fallback capture path and error reporters have already
                 # read what they need by now.
-                if prompt_id:
+                for queued_id in prompt_ids:
                     try:
-                        await instance.delete_history(prompt_id)
-                        logger.debug(f"Deleted ComfyUI history entry {prompt_id}")
+                        await instance.delete_history(queued_id)
+                        logger.debug(f"Deleted ComfyUI history entry {queued_id}")
                     except Exception as e:
-                        logger.warning(f"Could not delete history entry {prompt_id}: {e}")
+                        logger.warning(f"Could not delete history entry {queued_id}: {e}")
 
             await context.report_progress(1.0)
 
@@ -406,6 +369,310 @@ async def execute_workflow(
             shutil.rmtree(output_dir, ignore_errors=True)
         # Privacy: remove this job's uploaded assets from ComfyUI's input dir
         _cleanup_uploaded_inputs(uploaded_files)
+
+
+async def _queue_and_monitor(
+    instance,
+    prompt: Dict[str, Any],
+    context,
+    workflow: "DiscoveredWorkflow",
+    prompt_ids: List[str],
+) -> str:
+    """Queue one prompt and wait for it to finish. Returns its prompt id.
+
+    The id is appended to ``prompt_ids`` as soon as ComfyUI assigns it, so the
+    caller can clean up after a prompt that failed or was cancelled.
+    """
+    # Connect the monitoring websocket BEFORE queueing. ComfyUI broadcasts
+    # execution events live; a prompt that finishes before we connect would
+    # have its "complete" signal sent to nobody, leaving the monitor to hang.
+    # Connecting first closes that race and also overlaps the (localhost)
+    # handshake with prompt validation.
+    previews_enabled = getattr(context, "preview_frames", True)
+    prompt_id = None
+    ws = await instance.connect_ws(preview_frames=previews_enabled)
+    try:
+        queue_response = await instance.queue_prompt(prompt, preview_frames=previews_enabled)
+        queue_node_errors = queue_response.get("node_errors", {}) if isinstance(queue_response, dict) else {}
+        if queue_node_errors:
+            summary = _summarize_queue_node_errors(queue_node_errors, prompt)
+            logger.error("ComfyUI accepted prompt with node_errors: %s", summary)
+            raise RuntimeError(
+                "ComfyUI prompt has node validation errors (execution may skip outputs): "
+                f"{summary}"
+            )
+        prompt_id = queue_response["prompt_id"]
+        prompt_ids.append(prompt_id)
+        logger.info(f"Queued prompt {prompt_id} on {instance.addr}")
+        try:
+            from .manage import jobs as _mjobs
+            _mjobs.register(
+                prompt_id,
+                (workflow.tool_info or {}).get("display_name") or context.tool.display_name,
+                context.request_id, instance.addr,
+            )
+        except Exception:
+            pass
+
+        await _monitor_execution(ws, prompt_id, context)
+        return prompt_id
+    except asyncio.CancelledError:
+        if prompt_id:
+            try:
+                await instance.cancel_prompt(prompt_id)
+            except Exception:
+                logger.exception("Could not cancel ComfyUI prompt %s", prompt_id)
+        raise
+    finally:
+        # Tear the monitoring socket down in the background. A graceful
+        # ws close handshake blocks until ComfyUI acks it, and ComfyUI's
+        # event loop is busy with post-execution work for ~0.5s right
+        # after a job finishes — so awaiting the close here would tack
+        # that latency onto every generation. We already have the
+        # completion signal and the output file, so let it close async.
+        _schedule_ws_close(ws)
+        try:
+            from .manage import jobs as _mjobs
+            _mjobs.unregister(prompt_id)
+        except Exception:
+            pass
+
+
+# --- Long videos: one workflow run per part ----------------------------------
+
+# A part that fails while running is tried once more before the job fails.
+_PART_ATTEMPTS = 2
+
+
+class _ExecutionError(RuntimeError):
+    """ComfyUI reported an error while running a prompt.
+
+    Distinct from a prompt it refused or one that was interrupted: a part of a
+    long video that fails this way is worth one more try.
+    """
+
+
+class _PartProgress:
+    """Stands in for the execution context while one part runs.
+
+    Each part reports its own 0.1-0.9 progress; this places that inside the
+    part's share of the whole video, so the caller sees one bar for one job.
+    """
+
+    def __init__(self, context, done_frames: int, part_frames: int, total_frames: int):
+        self._context = context
+        self._done = done_frames
+        self._part = part_frames
+        self._total = max(total_frames, 1)
+
+    def __getattr__(self, name):
+        return getattr(self._context, name)
+
+    async def report_progress(self, progress, preview=None, preview_meta=None):
+        within = min(max((float(progress) - 0.1) / 0.8, 0.0), 1.0)
+        overall = 0.1 + 0.8 * (self._done + within * self._part) / self._total
+        kwargs = {}
+        if preview is not None:
+            kwargs["preview"] = preview
+        if preview_meta is not None:
+            kwargs["preview_meta"] = preview_meta
+        await self._context.report_progress(min(overall, 0.9), **kwargs)
+
+
+def _clock(frames: int, fps: float) -> str:
+    seconds = int(frames / fps) if fps > 0 else 0
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+async def _plan_video_parts(prompt: Dict[str, Any], workflow: "DiscoveredWorkflow") -> Optional[dict]:
+    """Decide whether this job runs in parts, and measure the clip if so.
+
+    Returns None for the ordinary single run: no video input sets a part size,
+    the clip already fits in one part, or the workflow is not one a clip can be
+    cut for (it must have exactly one video output and nothing else).
+    """
+    sized = [
+        (nid, nd) for nid, nd in prompt.items()
+        if nd.get("class_type") == "StimmaVideoParam"
+        and int(nd.get("inputs", {}).get("part_frames") or 0) > 0
+        and isinstance(nd.get("inputs", {}).get("video"), str)
+    ]
+    if not sized:
+        return None
+    outputs = [
+        (nid, nd.get("class_type")) for nid, nd in prompt.items()
+        if nd.get("class_type") in {"StimmaImageOutput", "StimmaVideoOutput", "StimmaAudioOutput"}
+    ]
+    if len(sized) != 1 or len(outputs) != 1 or outputs[0][1] != "StimmaVideoOutput":
+        logger.warning(
+            "Video input sets a part size, but the workflow needs exactly one sized video input "
+            "and one video output to run in parts; running the whole clip at once"
+        )
+        return None
+
+    node_id, node = sized[0]
+    inputs = node["inputs"]
+    part_frames = int(inputs.get("part_frames") or 0)
+    part_step = max(int(inputs.get("part_step") or 1), 1)
+    target_fps = int(inputs.get("target_fps") or 0)
+    max_fps = int(inputs.get("max_fps") or 0)
+
+    try:
+        import folder_paths  # ComfyUI runtime module
+        from stimma_video_parts import probe_source, timeline_fps, timeline_frames
+        path = folder_paths.get_annotated_filepath(inputs["video"])
+        if not os.path.isfile(path):
+            raise FileNotFoundError(path)
+        source_frames, source_fps = await asyncio.to_thread(probe_source, path)
+    except Exception as e:
+        logger.warning("Could not measure the input video (%s); running the whole clip at once", e)
+        return None
+    if source_frames <= 0 or source_fps <= 0:
+        return None
+
+    total = timeline_frames(source_frames, source_fps, target_fps, max_fps)
+    if total <= part_frames:
+        return None
+    return {
+        "video_node": node_id,
+        "output_node": outputs[0][0],
+        "path": path,
+        "source_frames": source_frames,
+        "source_fps": source_fps,
+        "target_fps": target_fps,
+        "max_fps": max_fps,
+        "fps": timeline_fps(source_fps, target_fps, max_fps),
+        "total": total,
+        "part_frames": part_frames,
+        "part_step": part_step,
+    }
+
+
+async def _run_in_parts(
+    plan: dict,
+    prompt: Dict[str, Any],
+    workflow: "DiscoveredWorkflow",
+    context,
+    instance,
+    output_dir: str,
+    object_info,
+) -> None:
+    """Run the workflow once per part of the clip and join the results.
+
+    Every part is checked when it lands, and the join is built from the frames
+    that actually came back. A tool that returns fewer frames than it was sent
+    (a node pack lowered its limit) costs extra parts, never a broken video.
+    The joined file lands where a single run's output would, so capture does
+    not know the difference.
+    """
+    from stimma_video_parts import (
+        estimated_parts, join_parts, next_part, probe_output, restored_rate_scale,
+    )
+
+    total = plan["total"]
+    part_frames = plan["part_frames"]
+    part_step = plan["part_step"]
+    fps = plan["fps"]
+    logger.info(
+        "Running %s in parts: %d frames (%s) at %d fps, up to %d frames per part",
+        workflow.tool_info.get("slug"), total, _clock(total, fps), fps, part_frames,
+    )
+
+    parts_root = tempfile.mkdtemp(prefix="stimma_parts_")
+    segments: List[tuple] = []
+    first = None
+    position = 0
+    # A tool that keeps returning less than it was sent shrinks the parts; this
+    # bounds the run if it never settles.
+    budget = 4 * estimated_parts(total, part_frames) + 16
+    try:
+        while True:
+            planned = next_part(position, total, part_frames, part_step)
+            if planned is None:
+                break
+            start, count, drop = planned
+            index = len(segments)
+            if index >= budget:
+                raise RuntimeError(
+                    "The video could not be finished in parts: the tool kept returning fewer frames than it was sent"
+                )
+
+            part_prompt = copy.deepcopy(prompt)
+            part_prompt[plan["video_node"]]["inputs"]["_stimma_part"] = json.dumps({
+                "start": start, "count": count,
+                "source_frames": plan["source_frames"], "source_fps": plan["source_fps"],
+            })
+            part_dir = os.path.join(parts_root, f"{index:05d}")
+            _inject_output_dir(part_prompt, workflow, part_dir, object_info)
+            part_file = os.path.join(part_dir, plan["output_node"], "stimma_output_0000.mp4")
+            progress = _PartProgress(context, position, count - drop, total)
+            span = f"{_clock(start + drop, fps)} to {_clock(start + count, fps)}"
+
+            for attempt in range(1, _PART_ATTEMPTS + 1):
+                shutil.rmtree(part_dir, ignore_errors=True)
+                part_ids: List[str] = []
+                try:
+                    await _queue_and_monitor(instance, part_prompt, progress, workflow, part_ids)
+                    break
+                except _ExecutionError as e:
+                    if attempt == _PART_ATTEMPTS:
+                        raise RuntimeError(f"The part of the video from {span} failed twice: {e}") from e
+                    logger.warning("Part %d (%s) failed, trying it once more: %s", index + 1, span, e)
+                finally:
+                    # Nothing is read from history for a part: drop it now
+                    # rather than holding every part's entry until the end.
+                    for queued_id in part_ids:
+                        try:
+                            await instance.delete_history(queued_id)
+                        except Exception as e:
+                            logger.warning(f"Could not delete history entry {queued_id}: {e}")
+
+            if not os.path.isfile(part_file):
+                raise RuntimeError(f"The part of the video from {span} produced no video")
+            info = await asyncio.to_thread(probe_output, part_file)
+            returned = info["frames"]
+            if returned > count:
+                raise RuntimeError(
+                    f"The tool returned {returned} frames for {count}: its output does not line up "
+                    "frame for frame with its input, so it cannot run in parts"
+                )
+            if returned - drop <= 0:
+                raise RuntimeError(f"The part of the video from {span} came back with no new frames")
+            if first is None:
+                first = info
+            elif (info["width"], info["height"]) != (first["width"], first["height"]) or abs(info["fps"] - first["fps"]) > 1e-3:
+                raise RuntimeError(
+                    f"The part of the video from {span} came back as {info['width']}x{info['height']} at "
+                    f"{info['fps']:g} fps; earlier parts were {first['width']}x{first['height']} at {first['fps']:g} fps"
+                )
+            if returned < count:
+                # The tool took less than it was sent. Carry on from where its
+                # frames stop, in parts of the size it is really returning.
+                logger.warning(
+                    "Part %d returned %d of %d frames; continuing in parts of %d",
+                    index + 1, returned, count, returned,
+                )
+                part_frames = min(part_frames, returned)
+
+            segments.append((part_file, drop))
+            position = start + returned
+            logger.info("Part %d done: %s (%d of %d frames)", index + 1, span, position, total)
+
+        if not segments:
+            raise RuntimeError("The video has no frames this tool can take")
+
+        final_path = os.path.join(output_dir, plan["output_node"], "stimma_output_0000.mp4")
+        joined = await asyncio.to_thread(
+            join_parts, segments, final_path,
+            audio_source=plan["path"],
+            time_scale=restored_rate_scale(plan["source_fps"], plan["target_fps"], plan["max_fps"]),
+        )
+        logger.info(
+            "Joined %d parts: %d frames, %dx%d at %g fps",
+            len(segments), joined["frames"], joined["width"], joined["height"], joined["fps"],
+        )
+    finally:
+        shutil.rmtree(parts_root, ignore_errors=True)
 
 
 def _cleanup_uploaded_inputs(uploaded_files: List[str]) -> None:
@@ -1680,7 +1947,7 @@ async def _monitor_execution(ws, prompt_id: str, context: "ExecutionContext"):
                             "".join(traceback_lines),
                         )
                     label = f"[{node_type}] " if node_type else ""
-                    raise RuntimeError(f"ComfyUI execution error: {label}{error_msg}")
+                    raise _ExecutionError(f"ComfyUI execution error: {label}{error_msg}")
 
             elif msg_type == "execution_interrupted":
                 int_data = data.get("data", {})

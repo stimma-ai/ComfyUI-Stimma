@@ -213,6 +213,36 @@
       "default": "",
       "multiline": true
      }
+    ],
+    "part_frames": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100000
+     }
+    ],
+    "part_step": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 1000
+     }
+    ],
+    "max_fps": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 240
+     }
+    ],
+    "_stimma_part": [
+     "STRING",
+     {
+      "default": ""
+     }
     ]
    }
   },
