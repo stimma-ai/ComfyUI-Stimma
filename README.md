@@ -281,6 +281,43 @@ official INT8 files from
 which is gated: accept the FLUX Kommunity License on Hugging Face and give the
 manager a token before downloading. The VAE is shared with FLUX.2.
 
+## Ideogram 4.6
+
+`Ideogram 4.6` (`ideogram-4.6`) is one generation/editing tool built on the
+open-weights Ideogram 4.6 Dev checkpoint. With no images it generates at
+width/height (default 1024 × 1024, up to 8192 px a side and 16 MP). With 1–10
+images it edits the first image using the others as references.
+
+Ideogram 4.6 reads structured prompts. Generations take a JSON caption
+(`high_level_description`, `style_description`,
+`compositional_deconstruction`) and edits take an instruction caption
+(`high_level_instruction`, content and style changes, and what stays the same).
+Plain text works too. Stimma's **Enhance Prompt** writes both formats from short
+requests, following Ideogram's published prompting guidance, so the workflow
+passes the prompt through unchanged and has no separate magic-prompt step.
+
+References are prepared as Ideogram's pipeline does it: each is fitted to the
+32 px patch grid within the model's reference budget (each side 256–8192 px, at
+most 6:1). The output follows the first image's size, snapped to the grid and
+resized back, so an edit returns at the input's exact dimensions.
+`edit_at_resolution` instead edits at the chosen width/height, for reframing.
+
+`preserve_unchanged` (on by default) then restores the input's exact pixels
+wherever the edit left the image alone, using ComfyUI's Ideogram snapback.
+`preserve_threshold`, `preserve_blur`, `preserve_feather` and
+`preserve_color_match` tune it, under Editing.
+
+It defaults to 12 Euler steps without guidance on Ideogram's own schedule.
+Steps, sampler, the schedule's `schedule_shift`, `schedule_spread` and
+`resolution_shift`, optional LoRAs from `ideogram4.6/`, and seed are exposed
+under Advanced. Edit noise is derived from the seed and first image.
+
+Update ComfyUI to v0.48.1 or later. The tool uses the INT8 checkpoint from
+[ideogram-ai/Ideogram-4.6-dev-Comfy](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy),
+which is gated: request access on Hugging Face and give the manager a token
+before downloading. The Qwen3-VL text encoder is shared with Qwen Image 2.1 and the
+VAE with FLUX.2 and Ideogram 4.
+
 ## MiniMax H3 Image
 
 `MiniMax H3 Image` (`minimax-h3-image`) is one fused text-to-image and

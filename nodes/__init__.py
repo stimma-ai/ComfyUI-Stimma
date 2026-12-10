@@ -32,6 +32,7 @@ from .image_seed import StimmaImageSeed
 from .image_latent import StimmaImageModeLatent
 from .flux3_prompt import StimmaFlux3PromptUpsample, StimmaFlux3Sampling
 from .flux3_edit import StimmaFlux3References, StimmaCropToReference, StimmaPreserveUnchanged
+from .ideogram46 import StimmaIdeogram46References, StimmaIdeogram46Snapback
 from .keyframes import StimmaKeyframesParam
 from .adapters.h3 import StimmaApplyKeyframesH3, StimmaH3GenerationState
 from .adapters.ltx import StimmaApplyKeyframesLTX
@@ -57,6 +58,8 @@ NODE_CLASS_MAPPINGS = {
     "StimmaApplyKeyframesLTX": StimmaApplyKeyframesLTX,
     "StimmaCropToReference": StimmaCropToReference,
     "StimmaPreserveUnchanged": StimmaPreserveUnchanged,
+    "StimmaIdeogram46References": StimmaIdeogram46References,
+    "StimmaIdeogram46Snapback": StimmaIdeogram46Snapback,
     "StimmaIntParam": StimmaIntParam,
     "StimmaFloatParam": StimmaFloatParam,
     "StimmaStringParam": StimmaStringParam,
@@ -98,6 +101,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "StimmaApplyKeyframesLTX": "Stimma Apply Keyframes (LTX-2)",
     "StimmaCropToReference": "Stimma Crop To Reference",
     "StimmaPreserveUnchanged": "Stimma Preserve Unchanged Pixels",
+    "StimmaIdeogram46References": "Stimma Ideogram 4.6 References",
+    "StimmaIdeogram46Snapback": "Stimma Ideogram 4.6 Snapback",
     "StimmaIntParam": "Stimma Int",
     "StimmaFloatParam": "Stimma Float",
     "StimmaStringParam": "Stimma String",

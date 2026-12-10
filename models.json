@@ -249,7 +249,8 @@
         "Stimma-Flux3-Klein-Inpaint.json",
         "Stimma-Flux3-Klein-Outpaint.json",
         "Stimma-Flux3-Klein.json",
-        "Stimma-Ideogram4-T2I.json"
+        "Stimma-Ideogram4-T2I.json",
+        "Stimma-Ideogram4.6.json"
       ],
       "size": 336213556,
       "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
@@ -374,6 +375,20 @@
       "size": 9280741293,
       "sha256": "9b359007dae162cca7591d00868feea733eb7c56e56e3a214a4d5a9a2a07cd60",
       "gated": false
+    },
+    "ideogram_4.6_int8_convrot.safetensors": {
+      "directory": "diffusion_models",
+      "source": {
+        "type": "huggingface",
+        "repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "path": "diffusion_models/ideogram_4.6_int8_convrot.safetensors"
+      },
+      "used_by": [
+        "Stimma-Ideogram4.6.json"
+      ],
+      "size": 9588217306,
+      "sha256": "065b12b2ccd96cf7a79a89d8bb8bd932e7fd756b24ed249c980d1a712042d5af",
+      "gated": true
     },
     "krea2/krea2_darkbrush.safetensors": {
       "directory": "loras",
@@ -1298,7 +1313,8 @@
         "Stimma-Qwen-Image-2.1-Edit.json",
         "Stimma-Qwen-Image-2.1-Turbo.json",
         "Stimma-Qwen-Image-2.1-Inpaint.json",
-        "Stimma-Qwen-Image-2.1-Turbo-Inpaint.json"
+        "Stimma-Qwen-Image-2.1-Turbo-Inpaint.json",
+        "Stimma-Ideogram4.6.json"
       ],
       "size": 9350798360,
       "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f",
