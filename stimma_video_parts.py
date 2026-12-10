@@ -16,6 +16,8 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections import deque
+from fractions import Fraction
 from typing import List, Optional, Tuple
 
 # A source rate this close to a whole number is treated as that number when
@@ -86,41 +88,55 @@ def _length_at_most(frames: int, part_frames: int, part_step: int) -> int:
     return max(part_frames - steps * part_step, 0)
 
 
-def next_part(position: int, total: int, part_frames: int, part_step: int = 1) -> Optional[Tuple[int, int, int]]:
-    """The next part to run, as ``(start, count, drop)``.
+def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
+              overlap: int = 0) -> Optional[Tuple[int, int, int, int]]:
+    """The next part to run, as ``(start, count, drop, blend)``.
 
     ``position`` is the first frame not yet covered. The tool accepts lengths
-    ``part_frames - k * part_step``. Full parts follow one another with no
-    overlap. What is left after the last full part is shared between the final
-    two parts, so a clip never ends on a sliver that gives the model almost
-    nothing to work from. A final part that is not an accepted length is
-    anchored to the end of the clip and rounded up, so it reaches back over
-    ``drop`` frames that are already covered; those are dropped from its head
-    when the parts are joined. Returns None when nothing more can be run.
+    ``part_frames - k * part_step``.
+
+    Each part after the first starts ``overlap`` frames back, so neighbors
+    share those frames and the join can fade from one to the other: ``blend``
+    is how many of this part's frames are faded with the end of the part before.
+    A model renders each part a little differently, and a hard cut between two
+    renderings of the same shot shows.
+
+    What is left after the last full part is shared between the final two
+    parts, so a clip never ends on a sliver that gives the model almost nothing
+    to work from. A final part that is not an accepted length is anchored to the
+    end of the clip and rounded up, so it reaches further back than the overlap;
+    the extra ``drop`` frames are dropped from its head when the parts are
+    joined. Returns None when nothing more can be run.
     """
     part_step = max(int(part_step), 1)
     remaining = total - position
     if remaining <= 0 or part_frames <= 0:
         return None
-    if remaining >= 2 * part_frames:
-        return position, part_frames, 0
-    if remaining > part_frames:
-        return position, _length_at_least(-(-remaining // 2), part_frames, part_step), 0
-    up = _length_at_least(remaining, part_frames, part_step)
-    if up == remaining:
-        return position, remaining, 0
+    blend = max(min(int(overlap), position, (part_frames - 1) // 2), 0)
+    start = position - blend
+    need = remaining + blend
+    if need + blend > 2 * part_frames:
+        return start, part_frames, 0, blend
+    if need > part_frames:
+        # Two parts finish the clip, with one more overlap between them.
+        half = -(-(need + blend) // 2)
+        return start, _length_at_least(half, part_frames, part_step), 0, blend
+    up = _length_at_least(need, part_frames, part_step)
+    if up == need:
+        return start, need, 0, blend
     if up <= total:
-        return total - up, up, up - remaining
+        return total - up, up, up - need, blend
     # The whole clip is shorter than the smallest length that would hold the
     # tail: run what fits. Whatever no accepted length covers is left off.
-    down = _length_at_most(remaining, part_frames, part_step)
-    if down < 1:
+    down = _length_at_most(need, part_frames, part_step)
+    if down <= blend:
         return None
-    return position, down, 0
+    return start, down, 0, blend
 
 
-def estimated_parts(total: int, part_frames: int) -> int:
-    return max(1, -(-total // max(part_frames, 1)))
+def estimated_parts(total: int, part_frames: int, overlap: int = 0) -> int:
+    stride = max(part_frames - min(max(overlap, 0), (part_frames - 1) // 2), 1)
+    return max(1, -(-total // stride))
 
 
 # --- Reading ----------------------------------------------------------------
@@ -260,44 +276,144 @@ def restored_rate_scale(source_fps: float, target_fps: int = 0, max_fps: int = 0
     return rounded / source_fps
 
 
-def join_parts(segments: List[Tuple[str, int]], output_path: str, *,
+def _frame_rate(fps: float) -> str:
+    """A frame rate as the exact fraction ffmpeg should stamp frames with."""
+    rate = Fraction(fps).limit_denominator(1001)
+    return f"{rate.numerator}/{rate.denominator}"
+
+
+def _decoded(path: str, width: int, height: int):
+    """Yield a video's frames as flat yuv420p arrays, the form the parts are stored in."""
+    import numpy as np
+
+    size = width * height * 3 // 2
+    proc = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-i", path, "-map", "0:v:0",
+         "-f", "rawvideo", "-pix_fmt", "yuv420p", "pipe:1"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    )
+    try:
+        while True:
+            data = proc.stdout.read(size)
+            if len(data) < size:
+                break
+            yield np.frombuffer(data, dtype=np.uint8)
+    finally:
+        proc.stdout.close()
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+
+
+def _join_blended(segments: List[Tuple[str, int, int]], picture: str, fps: float) -> None:
+    """Join parts that overlap, fading each into the next, into ``picture``.
+
+    Every frame is decoded and encoded once more, since the faded frames exist
+    in neither part. Frames stay in the parts' own pixel format from decoder to
+    encoder, so nothing but the fade changes their color or brightness. Only
+    the frames being faded are held in memory.
+    """
+    import numpy as np
+
+    first = probe_output(segments[0][0], count=False)
+    width, height = first["width"], first["height"]
+    errors = tempfile.TemporaryFile()
+    writer = subprocess.Popen(
+        ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+         "-s", f"{width}x{height}", "-r", _frame_rate(fps), "-i", "pipe:0",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "16",
+         "-pix_fmt", "yuv420p", "-movflags", "+faststart", picture],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errors,
+    )
+    written = 0
+    try:
+        tail: list = []
+        for i, (path, drop, blend) in enumerate(segments):
+            hold = segments[i + 1][2] if i + 1 < len(segments) else 0
+            # A short part before this one may have left fewer frames to fade
+            # with than planned. The frames it did write are already out.
+            drop += max(blend - len(tail), 0)
+            blend = min(blend, len(tail))
+            pending: deque = deque()
+            kept = 0
+            for number, frame in enumerate(_decoded(path, width, height)):
+                if number < drop:
+                    continue
+                if kept < blend:
+                    weight = (kept + 1) / (blend + 1)
+                    mixed = tail[kept].astype(np.float32) * (1.0 - weight) + frame.astype(np.float32) * weight
+                    frame = (mixed + 0.5).astype(np.uint8)
+                kept += 1
+                pending.append(frame)
+                if len(pending) > hold:
+                    writer.stdin.write(pending.popleft().tobytes())
+                    written += 1
+            tail = list(pending)
+        writer.stdin.close()
+    except BrokenPipeError:
+        pass
+    finally:
+        if writer.stdin and not writer.stdin.closed:
+            writer.stdin.close()
+        code = writer.wait()
+        errors.seek(0)
+        message = errors.read().decode(errors="replace")
+        errors.close()
+    if code != 0:
+        raise RuntimeError(f"ffmpeg failed: {message[-2000:]}")
+    if written == 0:
+        raise RuntimeError("The parts have no frames to join")
+
+
+def _join_copied(segments: List[Tuple[str, int, int]], picture: str, time_scale: float, work: str) -> None:
+    """Join parts that meet end to end, copying them without encoding again."""
+    paths = []
+    for i, (path, drop, _blend) in enumerate(segments):
+        if drop > 0:
+            trimmed = os.path.join(work, f"trim_{i:05d}.mp4")
+            _run_ffmpeg([
+                "ffmpeg", "-y", "-v", "error", "-i", path,
+                "-vf", f"select='gte(n\\,{int(drop)})',setpts=N/FRAME_RATE/TB",
+                "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                "-pix_fmt", "yuv420p", trimmed,
+            ])
+            path = trimmed
+        paths.append(path)
+
+    listing = os.path.join(work, "parts.txt")
+    with open(listing, "w", encoding="utf-8") as f:
+        for path in paths:
+            escaped = path.replace("\\", "/").replace("'", "'\\''")
+            f.write(f"file '{escaped}'\n")
+
+    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0"]
+    if abs(time_scale - 1.0) > 1e-9:
+        cmd += ["-itsscale", f"{time_scale:.12f}"]
+    cmd += ["-i", listing, "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", picture]
+    _run_ffmpeg(cmd)
+
+
+def join_parts(segments: List[Tuple[str, int, int]], output_path: str, *,
                audio_source: Optional[str] = None, time_scale: float = 1.0) -> dict:
     """Join finished parts into one video and return its ``probe_output``.
 
-    ``segments`` are ``(path, drop)`` in order; ``drop`` frames are removed from
-    the head of that part. Parts are copied, not re-encoded, except a part with
-    frames to drop. Sound comes from ``audio_source`` in one piece, so it has no
-    joins in it at all.
+    ``segments`` are ``(path, drop, blend)`` in order: ``drop`` frames are
+    removed from the head of that part, and its next ``blend`` frames are faded
+    with the last frames of the part before. Parts that meet end to end are
+    copied, not encoded again. Sound comes from ``audio_source`` in one piece,
+    so it has no joins in it at all.
     """
     if not segments:
         raise ValueError("No parts to join")
     work = tempfile.mkdtemp(prefix="stimma_join_")
     try:
-        paths = []
-        for i, (path, drop) in enumerate(segments):
-            if drop > 0:
-                trimmed = os.path.join(work, f"trim_{i:05d}.mp4")
-                _run_ffmpeg([
-                    "ffmpeg", "-y", "-v", "error", "-i", path,
-                    "-vf", f"select='gte(n\\,{int(drop)})',setpts=N/FRAME_RATE/TB",
-                    "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18",
-                    "-pix_fmt", "yuv420p", trimmed,
-                ])
-                path = trimmed
-            paths.append(path)
-
-        listing = os.path.join(work, "parts.txt")
-        with open(listing, "w", encoding="utf-8") as f:
-            for path in paths:
-                escaped = path.replace("\\", "/").replace("'", "'\\''")
-                f.write(f"file '{escaped}'\n")
-
         picture = os.path.join(work, "picture.mp4")
-        cmd = ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0"]
-        if abs(time_scale - 1.0) > 1e-9:
-            cmd += ["-itsscale", f"{time_scale:.12f}"]
-        cmd += ["-i", listing, "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", picture]
-        _run_ffmpeg(cmd)
+        if any(blend > 0 for _, _, blend in segments):
+            # Frames are stamped with the real rate as they are encoded.
+            fps = probe_output(segments[0][0], count=False)["fps"] / time_scale
+            _join_blended(segments, picture, fps)
+        else:
+            _join_copied(segments, picture, time_scale, work)
         info = probe_output(picture, count=False)
 
         os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)

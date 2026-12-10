@@ -83,6 +83,8 @@ class KandinskySRTests(unittest.TestCase):
         video = _by_type(api)["StimmaVideoParam"][1]
         # 361 frames is the model's budget and it takes 1 + 8k of them.
         self.assertEqual((video["part_frames"], video["part_step"], video["max_fps"]), (361, 8, 25))
+        # Neighboring parts share frames, so the join fades instead of cutting.
+        self.assertEqual(video["part_overlap"], 16)
         self.assertEqual((video["part_frames"] - 1) % video["part_step"], 0)
         self.assertEqual(video["_stimma_part"], "")
         # Nothing about parts reaches the caller: it is one video in, one out.

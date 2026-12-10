@@ -448,12 +448,15 @@ original sound.
 |---------|---------------|
 | `part_frames` | Most frames the workflow takes in one run. 0 (the default) runs the whole video at once. |
 | `part_step` | The workflow takes `part_frames`, or that less a multiple of this. A model that wants 1 + 8k frames with `part_frames` 361 uses 8. |
+| `part_overlap` | Frames that neighboring parts share. The join fades from one part to the next across them. 0 joins parts with a hard cut. |
 | `max_fps` | Videos faster than this are brought down to it before they are cut. 0 keeps the video's own rate. |
 
 Use it only for workflows whose output lines up frame for frame with the input,
 such as upscalers and restorers, and that have one video input with a part size
-and one **StimmaVideoOutput**. Each part is processed on its own, so a workflow
-that carries a look or motion across the whole clip will show joins. A video
+and one **StimmaVideoOutput**. Each part is processed on its own, and a model
+renders each one a little differently, so give `part_overlap` a few frames
+(Kandinsky 6 Video Upscale uses 16) to fade across the joins. A workflow that
+carries a look or motion across the whole clip will still show them. A video
 that fits in one part runs once, exactly as before. If a part fails it is tried
 once more; a second failure fails the job.
 

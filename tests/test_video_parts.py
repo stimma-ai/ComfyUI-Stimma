@@ -43,18 +43,25 @@ def _await(coro):
         loop.close()
 
 
-def _run(total, part_frames, part_step, tool=lambda count: count):
-    """Walk a plan against a tool that returns ``tool(count)`` leading frames."""
+def _run(total, part_frames, part_step, tool=lambda count: count, overlap=0):
+    """Walk a plan against a tool that returns ``tool(count)`` leading frames.
+
+    Returns the frames written, in order, and the parts as planned. With an
+    overlap, a part's first ``blend`` frames are faded with the part before, so
+    they must be exactly the frames that part ended on.
+    """
     covered, position, parts = [], 0, []
     while True:
-        planned = vp.next_part(position, total, part_frames, part_step)
+        planned = vp.next_part(position, total, part_frames, part_step, overlap)
         if planned is None:
             break
-        start, count, drop = planned
+        start, count, drop, blend = planned
         returned = tool(count)
-        assert returned - drop > 0
-        covered.extend(range(start + drop, start + returned))
-        parts.append((start, count, drop))
+        assert returned - drop - blend > 0
+        assert start + drop + blend == position, "a part must begin where the one before ends"
+        assert blend == 0 or position - blend >= (parts[-1][0] + parts[-1][2]), "fade reaches past the part before"
+        covered.extend(range(start + drop + blend, start + returned))
+        parts.append((start, count, drop) if not overlap else (start, count, drop, blend))
         position = start + returned
         if returned < count:
             part_frames = min(part_frames, returned)
@@ -89,7 +96,31 @@ class PlanTests(unittest.TestCase):
                 self.assertEqual((361 - count) % 8, 0, total)
 
     def test_a_tail_already_on_the_grid_needs_no_overlap(self):
-        self.assertEqual(vp.next_part(361, 361 + 25, 361, 8), (361, 25, 0))
+        self.assertEqual(vp.next_part(361, 361 + 25, 361, 8), (361, 25, 0, 0))
+
+    def test_neighbors_share_frames_so_the_join_can_fade(self):
+        covered, parts = _run(8688, 361, 8, _floor_grid(361), overlap=16)
+        self.assertEqual(covered, list(range(8688)))
+        self.assertEqual(parts[0], (0, 361, 0, 0))
+        self.assertEqual(parts[1], (345, 361, 0, 16))
+        self.assertEqual(parts[2], (690, 361, 0, 16))
+        self.assertEqual(len(parts), 26)
+        self.assertTrue(all(blend == 16 for _, _, _, blend in parts[1:]))
+        self.assertEqual(parts[-1][0] + parts[-1][1], 8688)
+
+    def test_overlapping_parts_cover_every_length_once_on_the_grid(self):
+        for overlap in (8, 16, 24):
+            for total in list(range(362, 1200)) + [8687, 8688, 8689]:
+                covered, parts = _run(total, 361, 8, _floor_grid(361), overlap=overlap)
+                self.assertEqual(covered, list(range(total)), (overlap, total))
+                for _, count, _, _ in parts:
+                    self.assertEqual((361 - count) % 8, 0, (overlap, total))
+                self.assertGreaterEqual(min(count for _, count, _, _ in parts), 177, (overlap, total))
+
+    def test_overlapping_parts_survive_a_tool_that_returns_less(self):
+        covered, parts = _run(2000, 361, 8, _floor_grid(241), overlap=16)
+        self.assertEqual(covered, list(range(2000)))
+        self.assertEqual(parts[1][:2], (225, 241))
 
     def test_a_tool_that_returns_less_than_it_was_sent_still_covers_the_clip(self):
         # The node pack lowered its cap to 241 under a workflow that says 361.
@@ -104,7 +135,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(parts, [(0, 300, 0), (300, 300, 0), (600, 200, 0), (800, 200, 0)])
 
     def test_a_clip_shorter_than_the_grid_can_hold_runs_what_fits(self):
-        self.assertEqual(vp.next_part(0, 5, 361, 8), (0, 1, 0))
+        self.assertEqual(vp.next_part(0, 5, 361, 8), (0, 1, 0, 0))
         self.assertIsNone(vp.next_part(0, 3, 16, 8))
         self.assertIsNone(vp.next_part(10, 10, 361, 8))
 
@@ -165,8 +196,8 @@ def _coded(index):
 
 
 def _decode(frame):
-    low = int(round((float(frame[:, 4: W // 2 - 4].mean()) - 20) / 9))
-    high = int(round((float(frame[:, W // 2 + 4: W - 4].mean()) - 20) / 9))
+    low = int(round((float(frame[12:, 4: W // 2 - 4].mean()) - 20) / 9))
+    high = int(round((float(frame[12:, W // 2 + 4: W - 4].mean()) - 20) / 9))
     return high * LEVELS + low
 
 
@@ -207,7 +238,7 @@ class FileTests(unittest.TestCase):
         _write(a, [_coded(i) for i in range(0, 41)])
         _write(b, [_coded(i) for i in range(35, 60)])
         out = os.path.join(self.dir, "out", "joined.mp4")
-        info = vp.join_parts([(a, 0), (b, 6)], out, audio_source=src)
+        info = vp.join_parts([(a, 0, 0), (b, 6, 0)], out, audio_source=src)
         self.assertEqual((info["frames"], info["width"], info["height"]), (60, W, H))
         self.assertEqual(_read_all(out), list(range(60)))
         self.assertTrue(vp._has_audio(out))
@@ -217,10 +248,37 @@ class FileTests(unittest.TestCase):
         _write(a, [_coded(i) for i in range(0, 48)])
         _write(b, [_coded(i) for i in range(48, 96)])
         out = os.path.join(self.dir, "joined.mp4")
-        info = vp.join_parts([(a, 0), (b, 0)], out, time_scale=vp.restored_rate_scale(24000 / 1001))
+        info = vp.join_parts([(a, 0, 0), (b, 0, 0)], out, time_scale=vp.restored_rate_scale(24000 / 1001))
         self.assertEqual(info["frames"], 96)
         self.assertAlmostEqual(info["fps"], 24000 / 1001, places=2)
         self.assertEqual(_read_all(out), list(range(96)))
+
+    def test_overlapping_parts_fade_into_each_other(self):
+        # Two renderings of the same 60 frames: one dark, one bright. They share
+        # frames 30-37, and the second also reaches back 4 frames it must drop.
+        def shade(index, level):
+            frame = _coded(index)
+            frame[:8] = level
+            return frame
+        src = os.path.join(self.dir, "src.mp4")
+        _write(src, [_coded(i) for i in range(60)], fps="24000/1001", audio=True)
+        a, b = os.path.join(self.dir, "a.mp4"), os.path.join(self.dir, "b.mp4")
+        _write(a, [shade(i, 40) for i in range(0, 38)])
+        _write(b, [shade(i, 200) for i in range(26, 60)])
+        out = os.path.join(self.dir, "joined.mp4")
+        info = vp.join_parts([(a, 0, 0), (b, 4, 8)], out, audio_source=src,
+                             time_scale=vp.restored_rate_scale(24000 / 1001))
+        self.assertEqual(info["frames"], 60)
+        self.assertAlmostEqual(info["fps"], 24000 / 1001, places=2)
+        self.assertTrue(vp._has_audio(out))
+        frames = vp.read_frames(out, list(range(60)))
+        self.assertEqual([_decode(f) for f in frames], list(range(60)))
+        level = [float(f[:6].mean()) for f in frames]
+        self.assertTrue(all(abs(v - 40) < 6 for v in level[:30]), level[:30])
+        self.assertTrue(all(abs(v - 200) < 6 for v in level[38:]), level[38:])
+        ramp = level[29:39]
+        self.assertEqual(ramp, sorted(ramp))
+        self.assertTrue(all(b - a > 8 for a, b in zip(ramp[1:-1], ramp[2:-1])), ramp)
 
 
 @unittest.skipUnless(HAVE_VIDEO, "needs OpenCV and ffmpeg")
@@ -236,7 +294,8 @@ class RunInPartsTests(unittest.TestCase):
         _write(self.src, [_coded(i) for i in range(self.TOTAL)], audio=True)
         self.prompt = {
             "2": {"class_type": "StimmaVideoParam", "inputs": {
-                "video": "src.mp4", "part_frames": 97, "part_step": 8, "max_fps": 25, "target_fps": 0}},
+                "video": "src.mp4", "part_frames": 97, "part_step": 8, "part_overlap": 0,
+                "max_fps": 25, "target_fps": 0}},
             "15": {"class_type": "Upscale", "inputs": {"images": ["2", 0]}},
             "17": {"class_type": "StimmaVideoOutput", "inputs": {"frames": ["15", 0], "_stimma_output_dir": "x"}},
         }
@@ -247,7 +306,7 @@ class RunInPartsTests(unittest.TestCase):
             side_effect=lambda p, **kw: self.progress.append(p)))
         self.requests = []
         self.cap = 97
-        self.fail = {}
+        self.failures = {}
         self.out_dir = os.path.join(self.dir, "out")
         fake = SimpleNamespace(get_annotated_filepath=lambda name: self.src)
         patcher = mock.patch.dict(sys.modules, {"folder_paths": fake})
@@ -262,8 +321,8 @@ class RunInPartsTests(unittest.TestCase):
         part = vp.parse_part(prompt["2"]["inputs"]["_stimma_part"])
         self.requests.append((part["start"], part["count"]))
         prompt_ids.append(f"prompt-{len(self.requests)}")
-        if self.fail.get(part["start"], 0) > 0:
-            self.fail[part["start"]] -= 1
+        if self.failures.get(part["start"], 0) > 0:
+            self.failures[part["start"]] -= 1
             raise executor._ExecutionError("ComfyUI execution error: out of memory")
         await context.report_progress(0.5)
         indices = vp.source_indices(part["start"], part["count"], part["source_frames"], part["source_fps"], 0, 25)
@@ -301,14 +360,40 @@ class RunInPartsTests(unittest.TestCase):
                           if p.startswith("stimma_parts_") and p != os.path.basename(self.dir)
                           and os.path.getmtime(os.path.join(tempfile.gettempdir(), p)) >= self.started], [])
 
+    def test_with_an_overlap_every_frame_still_comes_back_once(self):
+        self.prompt["2"]["inputs"]["part_overlap"] = 8
+        self._go()
+        self.assertEqual(self.requests[:3], [(0, 97), (89, 97), (178, 97)])
+        self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
+        self.assertTrue(vp._has_audio(self._result()))
+
+    def test_joining_with_a_fade_leaves_brightness_alone(self):
+        # Frames far from any join must come through as the tool wrote them.
+        self.prompt["2"]["inputs"]["part_overlap"] = 8
+        parts = {}
+        real = self._comfy
+
+        async def keep(instance, prompt, context, workflow, prompt_ids):
+            result = await real(instance, prompt, context, workflow, prompt_ids)
+            out = os.path.join(prompt["17"]["inputs"]["_stimma_output_dir"], "stimma_output_0000.mp4")
+            part = vp.parse_part(prompt["2"]["inputs"]["_stimma_part"])
+            parts[part["start"]] = vp.read_frames(out, [40])[0].astype(float).mean()
+            return result
+
+        with mock.patch.object(executor, "_queue_and_monitor", keep):
+            self._go()
+        joined = vp.read_frames(self._result(), [40, 89 + 40])
+        self.assertAlmostEqual(float(joined[0].astype(float).mean()), parts[0], delta=1.0)
+        self.assertAlmostEqual(float(joined[1].astype(float).mean()), parts[89], delta=1.0)
+
     def test_a_part_that_fails_once_is_run_again(self):
-        self.fail = {194: 1}
+        self.failures = {194: 1}
         self._go()
         self.assertEqual(self.requests.count((194, 97)), 2)
         self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
 
     def test_a_part_that_fails_twice_fails_the_job_and_says_where(self):
-        self.fail = {194: 2}
+        self.failures = {194: 2}
         with self.assertRaises(RuntimeError) as raised:
             self._go()
         self.assertIn("0:08 to 0:12 failed twice", str(raised.exception))

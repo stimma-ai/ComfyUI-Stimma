@@ -796,7 +796,7 @@ class TestAgentInstructions(unittest.TestCase):
 
     # Widgets added after `instructions`, in the order they were appended.
     APPENDED_AFTER_INSTRUCTIONS = {
-        "StimmaVideoParam": ["part_frames", "part_step", "max_fps", "_stimma_part"],
+        "StimmaVideoParam": ["part_frames", "part_step", "part_overlap", "max_fps", "_stimma_part"],
     }
 
     def test_widgets_after_instructions_are_only_ever_appended(self):

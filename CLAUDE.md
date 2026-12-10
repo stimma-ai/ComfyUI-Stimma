@@ -72,7 +72,7 @@ Protocol reference: https://github.com/stimma-ai/stimma-tools-protocol
 | `StimmaToolInfo` | Workflow metadata | `slug`, `display_name`, `task_type`, `task_types`, `instructions` (agent guidance → STP `metadata.instructions`) |
 | `StimmaPromptParam` | Text prompt | `name`, `default_text`, `required` |
 | `StimmaImageParam` | Image upload | `name`, `required`, `instructions` (agent guidance for this slot → schema `description`) |
-| `StimmaVideoParam` | Video upload | `name`, `required`, `instructions`, `part_frames`/`part_step`/`max_fps` (long videos, below) |
+| `StimmaVideoParam` | Video upload | `name`, `required`, `instructions`, `part_frames`/`part_step`/`part_overlap`/`max_fps` (long videos, below) |
 | `StimmaAudioParam` | Audio upload (audio-conditioned tools) | `required`, `ui_label`, `audio_role` (`driving`/`reference`), `instructions` |
 | `StimmaMaskParam` | Mask editor | `name`, `source_image_field` |
 | `StimmaKeyframesParam` | Stills, clips or sound pinned at times on the output (`x-control: keyframes`, items `{media, at, from, length, sound, picture}` with nested `x-media`; with `allow_audio` an item can be audio, or a video with `picture: false`, pinning sound alone) | `name`, `max_items`, `positions`, `fps`, `clip_min_frames`/`clip_step_frames`, `allow_sound`, `timeline_param`, `ui_order`, `allow_audio`, `instructions`. Outputs `STIMMA_KEYFRAMES` for a model adapter: `StimmaApplyKeyframesH3` loops `MiniMaxH3AddGuide`; `StimmaApplyKeyframesLTX` loops `LTXVAddGuide` (apply after each stage's own guides, then `LTXVCropGuides` fed the adapter's conditioning before upscaling/decoding). A new model needs only its own adapter |
@@ -145,8 +145,11 @@ or simply what fits in memory as frames). When a workflow's `StimmaVideoParam`
 sets `part_frames`, the executor runs the same workflow once per part and joins
 the results, so the caller sees one job and one video of the full length.
 Nothing about parts is in the tool schema. `part_step` says which lengths the
-model takes (`part_frames - k * part_step`); `max_fps` conforms faster clips
-once, on one timeline for the whole clip, before cutting. The plan, the frame
+model takes (`part_frames - k * part_step`); `part_overlap` makes neighbors
+share frames, which the join fades across (a model renders each part a little
+differently, and a hard cut between two renderings of one shot shows);
+`max_fps` conforms faster clips once, on one timeline for the whole clip,
+before cutting. The plan, the frame
 reader and the join are in `stimma_video_parts.py` (shared by the node and the
 executor); the loop is `_run_in_parts` in `executor.py`. Each part's frame count
 is checked when it lands and the join is built from what came back. Only for

@@ -518,6 +518,7 @@ async def _plan_video_parts(prompt: Dict[str, Any], workflow: "DiscoveredWorkflo
     inputs = node["inputs"]
     part_frames = int(inputs.get("part_frames") or 0)
     part_step = max(int(inputs.get("part_step") or 1), 1)
+    part_overlap = max(int(inputs.get("part_overlap") or 0), 0)
     target_fps = int(inputs.get("target_fps") or 0)
     max_fps = int(inputs.get("max_fps") or 0)
 
@@ -549,6 +550,7 @@ async def _plan_video_parts(prompt: Dict[str, Any], workflow: "DiscoveredWorkflo
         "total": total,
         "part_frames": part_frames,
         "part_step": part_step,
+        "part_overlap": part_overlap,
     }
 
 
@@ -576,10 +578,11 @@ async def _run_in_parts(
     total = plan["total"]
     part_frames = plan["part_frames"]
     part_step = plan["part_step"]
+    overlap = plan["part_overlap"]
     fps = plan["fps"]
     logger.info(
-        "Running %s in parts: %d frames (%s) at %d fps, up to %d frames per part",
-        workflow.tool_info.get("slug"), total, _clock(total, fps), fps, part_frames,
+        "Running %s in parts: %d frames (%s) at %d fps, up to %d frames per part, %d shared between neighbors",
+        workflow.tool_info.get("slug"), total, _clock(total, fps), fps, part_frames, overlap,
     )
 
     parts_root = tempfile.mkdtemp(prefix="stimma_parts_")
@@ -601,13 +604,15 @@ async def _run_in_parts(
                 logger.warning(f"Could not delete history entry {queued_id}: {e}")
     # A tool that keeps returning less than it was sent shrinks the parts; this
     # bounds the run if it never settles.
-    budget = 4 * estimated_parts(total, part_frames) + 16
+    budget = 4 * estimated_parts(total, part_frames, overlap) + 16
     try:
         while True:
-            planned = next_part(position, total, part_frames, part_step)
+            planned = next_part(position, total, part_frames, part_step, overlap)
             if planned is None:
                 break
-            start, count, drop = planned
+            start, count, drop, blend = planned
+            # Frames at the head of this part that are already covered.
+            covered = drop + blend
             index = len(segments)
             if index >= budget:
                 raise RuntimeError(
@@ -622,8 +627,8 @@ async def _run_in_parts(
             part_dir = os.path.join(parts_root, f"{index:05d}")
             _inject_output_dir(part_prompt, workflow, part_dir, object_info)
             part_file = os.path.join(part_dir, plan["output_node"], "stimma_output_0000.mp4")
-            progress = _PartProgress(context, position, count - drop, total, high)
-            span = f"{_clock(start + drop, fps)} to {_clock(start + count, fps)}"
+            progress = _PartProgress(context, position, count - covered, total, high)
+            span = f"{_clock(position, fps)} to {_clock(start + count, fps)}"
 
             # The stale-file sweep at ComfyUI startup removes day-old uploads.
             # Keep this one fresh for as long as the job is using it.
@@ -657,7 +662,7 @@ async def _run_in_parts(
                     f"The tool returned {returned} frames for {count}: its output does not line up "
                     "frame for frame with its input, so it cannot run in parts"
                 )
-            if returned - drop <= 0:
+            if returned - covered <= 0:
                 raise RuntimeError(f"The part of the video from {span} came back with no new frames")
             if first is None:
                 first = info
@@ -675,7 +680,7 @@ async def _run_in_parts(
                 )
                 part_frames = min(part_frames, returned)
 
-            segments.append((part_file, drop))
+            segments.append((part_file, drop, blend))
             position = start + returned
             logger.info("Part %d done: %s (%d of %d frames)", index + 1, span, position, total)
 

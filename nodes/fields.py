@@ -366,6 +366,12 @@ class StimmaVideoParam:
                     "tooltip": "The workflow takes part_frames, or that less a multiple of this. "
                                "A model that wants 1 + 8k frames with part_frames 361 uses 8.",
                 }),
+                "part_overlap": ("INT", {
+                    "default": 0, "min": 0, "max": 1000,
+                    "tooltip": "Frames that neighboring parts share. The join fades from one part to the "
+                               "next across them, which hides the change in how a model renders each "
+                               "part. 0 joins parts with a hard cut.",
+                }),
                 "max_fps": ("INT", {
                     "default": 0, "min": 0, "max": 240,
                     "tooltip": "When running in parts, videos faster than this are brought down to it "
@@ -382,8 +388,8 @@ class StimmaVideoParam:
     CATEGORY = "Stimma/Params"
 
     def execute(self, video, required=True, ui_control="video_picker", ui_order=0,
-                target_fps=0, instructions="", part_frames=0, part_step=1, max_fps=0,
-                _stimma_part=""):
+                target_fps=0, instructions="", part_frames=0, part_step=1, part_overlap=0,
+                max_fps=0, _stimma_part=""):
         import torch
 
         video_path = folder_paths.get_annotated_filepath(video)
