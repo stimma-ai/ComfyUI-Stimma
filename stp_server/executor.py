@@ -459,11 +459,14 @@ class _PartProgress:
     part's share of the whole video, so the caller sees one bar for one job.
     """
 
-    def __init__(self, context, done_frames: int, part_frames: int, total_frames: int):
+    def __init__(self, context, done_frames: int, part_frames: int, total_frames: int, high: List[float]):
         self._context = context
         self._done = done_frames
         self._part = part_frames
         self._total = max(total_frames, 1)
+        # Shared by every part of the job: a part that is run again starts
+        # over, and the bar must not go backwards when it does.
+        self._high = high
 
     def __getattr__(self, name):
         return getattr(self._context, name)
@@ -471,12 +474,13 @@ class _PartProgress:
     async def report_progress(self, progress, preview=None, preview_meta=None):
         within = min(max((float(progress) - 0.1) / 0.8, 0.0), 1.0)
         overall = 0.1 + 0.8 * (self._done + within * self._part) / self._total
+        overall = self._high[0] = max(min(overall, 0.9), self._high[0])
         kwargs = {}
         if preview is not None:
             kwargs["preview"] = preview
         if preview_meta is not None:
             kwargs["preview_meta"] = preview_meta
-        await self._context.report_progress(min(overall, 0.9), **kwargs)
+        await self._context.report_progress(overall, **kwargs)
 
 
 def _clock(frames: int, fps: float) -> str:
@@ -582,6 +586,7 @@ async def _run_in_parts(
     segments: List[tuple] = []
     first = None
     position = 0
+    high = [0.1]
     # A tool that keeps returning less than it was sent shrinks the parts; this
     # bounds the run if it never settles.
     budget = 4 * estimated_parts(total, part_frames) + 16
@@ -605,7 +610,7 @@ async def _run_in_parts(
             part_dir = os.path.join(parts_root, f"{index:05d}")
             _inject_output_dir(part_prompt, workflow, part_dir, object_info)
             part_file = os.path.join(part_dir, plan["output_node"], "stimma_output_0000.mp4")
-            progress = _PartProgress(context, position, count - drop, total)
+            progress = _PartProgress(context, position, count - drop, total, high)
             span = f"{_clock(start + drop, fps)} to {_clock(start + count, fps)}"
 
             for attempt in range(1, _PART_ATTEMPTS + 1):

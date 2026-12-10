@@ -13,6 +13,7 @@ joining the finished parts. It imports nothing from ComfyUI.
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from typing import List, Optional, Tuple
@@ -201,37 +202,39 @@ def parse_part(value) -> Optional[dict]:
 # --- Joining ----------------------------------------------------------------
 
 
-def probe_output(path: str) -> dict:
-    """Frame count, size and rate of a finished part."""
-    proc = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
-         "-show_entries", "stream=nb_read_packets,width,height,r_frame_rate",
-         "-of", "json", path],
-        capture_output=True, text=True, check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"Could not read video: {proc.stderr.strip()[-500:]}")
-    streams = json.loads(proc.stdout or "{}").get("streams") or []
-    if not streams:
-        raise RuntimeError("The result has no video")
-    stream = streams[0]
-    num, _, den = str(stream.get("r_frame_rate") or "0/1").partition("/")
-    fps = float(num) / float(den or 1) if float(den or 1) else 0.0
-    return {
-        "frames": int(stream.get("nb_read_packets") or 0),
-        "width": int(stream.get("width") or 0),
-        "height": int(stream.get("height") or 0),
-        "fps": fps,
-    }
+def probe_output(path: str, *, count: bool = True) -> dict:
+    """Frame count, size and rate of a finished video.
+
+    With ``count`` the frames are walked with the decoder, which is exact;
+    without it the count is the one the file states.
+    """
+    import cv2
+
+    cap = cv2.VideoCapture(path)
+    try:
+        if not cap.isOpened():
+            raise RuntimeError("The result is not a video that can be read")
+        info = {
+            "width": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0),
+            "height": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0),
+            "fps": float(cap.get(cv2.CAP_PROP_FPS) or 0.0),
+        }
+        frames = 0 if count else int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if frames <= 0:
+            while cap.grab():
+                frames += 1
+        info["frames"] = frames
+    finally:
+        cap.release()
+    return info
 
 
 def _has_audio(path: str) -> bool:
     proc = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index",
-         "-of", "csv=p=0", path],
+        ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0", "-t", "0.05", "-f", "null", "-"],
         capture_output=True, text=True, check=False,
     )
-    return proc.returncode == 0 and bool(proc.stdout.strip())
+    return proc.returncode == 0
 
 
 def _run_ffmpeg(cmd: List[str]) -> None:
@@ -286,7 +289,7 @@ def join_parts(segments: List[Tuple[str, int]], output_path: str, *,
         listing = os.path.join(work, "parts.txt")
         with open(listing, "w", encoding="utf-8") as f:
             for path in paths:
-                escaped = path.replace("'", "'\\''")
+                escaped = path.replace("\\", "/").replace("'", "'\\''")
                 f.write(f"file '{escaped}'\n")
 
         picture = os.path.join(work, "picture.mp4")
@@ -295,7 +298,7 @@ def join_parts(segments: List[Tuple[str, int]], output_path: str, *,
             cmd += ["-itsscale", f"{time_scale:.12f}"]
         cmd += ["-i", listing, "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", picture]
         _run_ffmpeg(cmd)
-        info = probe_output(picture)
+        info = probe_output(picture, count=False)
 
         os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
         if audio_source and _has_audio(audio_source) and info["frames"] > 0 and info["fps"] > 0:
@@ -308,8 +311,7 @@ def join_parts(segments: List[Tuple[str, int]], output_path: str, *,
                 "-movflags", "+faststart", output_path,
             ])
         else:
-            os.replace(picture, output_path)
-        return probe_output(output_path)
+            shutil.move(picture, output_path)
+        return probe_output(output_path, count=False)
     finally:
-        import shutil
         shutil.rmtree(work, ignore_errors=True)
