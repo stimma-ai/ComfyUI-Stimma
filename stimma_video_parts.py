@@ -141,13 +141,18 @@ def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
     # A part does not end on a cut sooner than this. A short last shot is
     # still its own part: at the end of the part before, it is the few frames
     # of a new shot that a model renders worst.
-    least = shortest_part(part_frames, part_step)
+    least = shortest_part(part_frames)
 
     # End on the first scene cut far enough along, or on the end of the clip.
     end = next(
         (c for c in cuts if position + least <= c <= reach),
         total if total <= reach else None,
     )
+    if end is None:
+        # Only cuts too close to end a part on are in reach. End on the last
+        # of them all the same: the shot after it may fit in a part whole, and
+        # going on would join inside it.
+        end = next((c for c in reversed(cuts) if position < c <= reach), None)
     if end is not None:
         count = end - start
         length = _length_at_least(count, part_frames, part_step)
@@ -174,9 +179,9 @@ def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
     return start, count, 0, blend, 0
 
 
-def shortest_part(part_frames: int, part_step: int = 1) -> int:
-    """Fewest new frames a part is planned to cover (the clip's last shot may be fewer)."""
-    return max(part_frames // 8, max(int(part_step), 1))
+def shortest_part(part_frames: int) -> int:
+    """Fewest new frames a part is planned to cover, unless a short shot is all of it."""
+    return max(part_frames // 8, 1)
 
 
 # --- Reading ----------------------------------------------------------------

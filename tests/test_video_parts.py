@@ -172,7 +172,13 @@ class CutTests(unittest.TestCase):
     def test_a_tool_with_one_accepted_length_still_covers_the_clip(self):
         covered, parts = _run(500, 361, 361, overlap=16, cuts=[360])
         self.assertEqual(covered, list(range(500)))
-        self.assertEqual(parts, [(0, 361, 0, 0, 0), (360, 140, 0, 1, 221)])
+        self.assertEqual(parts, [(0, 360, 0, 0, 1), (360, 140, 0, 0, 221)])
+
+    def test_a_short_first_shot_does_not_push_a_join_into_the_next(self):
+        # 20 frames, then a shot that fits in a part whole.
+        covered, parts = _run(370, 361, 8, overlap=16, cuts=[20])
+        self.assertEqual(covered, list(range(370)))
+        self.assertEqual(parts, [(0, 20, 0, 0, 5), (20, 350, 0, 0, 3)])
 
     def test_shots_too_short_to_be_a_part_share_one(self):
         cuts = [20, 40, 60, 200, 215, 400]
@@ -548,6 +554,25 @@ class RunInPartsTests(unittest.TestCase):
         encodes = [c.args[0] for c in ffmpeg.call_args_list if "libx264" in c.args[0]]
         self.assertEqual(len(encodes), 1, "only the last part, which reaches back two frames, is trimmed")
         self.assertEqual(self.requests[:3], [(0, 96, 1), (96, 96, 1), (192, 96, 1)])
+        self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
+
+    def test_many_small_parts_are_not_mistaken_for_a_tool_that_falls_short(self):
+        # 4-frame parts, every one returned whole: 100 runs must all be allowed.
+        self.prompt["2"]["inputs"].update(part_frames=4, part_step=4)
+        self.cap = 9999
+        real = self._comfy
+
+        async def whole(instance, prompt, context, workflow, prompt_ids):
+            part = vp.parse_part(prompt["2"]["inputs"]["_stimma_part"])
+            self.requests.append((part["start"], part["count"]))
+            prompt_ids.append(f"prompt-{len(self.requests)}")
+            frames = vp.read_frames(self.src, list(range(part["start"], part["start"] + part["count"])))
+            _write(os.path.join(prompt["17"]["inputs"]["_stimma_output_dir"], "stimma_output_0000.mp4"), list(frames))
+            return prompt_ids[-1]
+
+        with mock.patch.object(executor, "_queue_and_monitor", whole):
+            self._go()
+        self.assertEqual(len(self.requests), 100)
         self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
 
     def test_a_plan_that_stops_early_fails_the_job(self):

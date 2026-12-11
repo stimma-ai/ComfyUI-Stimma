@@ -443,6 +443,10 @@ async def _queue_and_monitor(
 # A part that fails while running is tried once more before the job fails.
 _PART_ATTEMPTS = 2
 
+# A tool that returns fewer frames than it was sent gets smaller parts. One
+# that goes on doing it does not line up with its workflow's settings at all.
+_SHORT_PARTS = 16
+
 
 class _ExecutionError(RuntimeError):
     """ComfyUI reported an error while running a prompt.
@@ -574,7 +578,7 @@ async def _run_in_parts(
     not know the difference.
     """
     from stimma_video_parts import (
-        join_parts, next_part, probe_output, restored_rate_scale, shortest_part,
+        join_parts, next_part, probe_output, restored_rate_scale,
     )
 
     total = plan["total"]
@@ -606,10 +610,7 @@ async def _run_in_parts(
                 await instance.delete_history(queued_id)
             except Exception as e:
                 logger.warning(f"Could not delete history entry {queued_id}: {e}")
-    # A part can be as short as one shot, and a tool that keeps returning less
-    # than it was sent shrinks the parts further; this bounds the run if it
-    # never settles.
-    budget = 4 * (total // shortest_part(part_frames, part_step) + 1) + 16
+    short_parts = 0
     try:
         while True:
             planned = next_part(position, total, part_frames, part_step, overlap, cuts)
@@ -619,10 +620,6 @@ async def _run_in_parts(
             # Frames at the head of this part that are already covered.
             covered = drop + blend
             index = len(segments)
-            if index >= budget:
-                raise RuntimeError(
-                    "The video could not be finished in parts: the tool kept returning fewer frames than it was sent"
-                )
 
             part_prompt = copy.deepcopy(prompt)
             part_prompt[plan["video_node"]]["inputs"]["_stimma_part"] = json.dumps({
@@ -687,6 +684,11 @@ async def _run_in_parts(
                     index + 1, returned, count, returned,
                 )
                 part_frames = min(part_frames, returned)
+                short_parts += 1
+                if short_parts > _SHORT_PARTS:
+                    raise RuntimeError(
+                        "The video could not be finished in parts: the tool kept returning fewer frames than it was sent"
+                    )
 
             segments.append((part_file, drop, blend))
             position = start + returned

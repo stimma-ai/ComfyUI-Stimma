@@ -471,11 +471,10 @@ class StimmaVideoParam:
         audio = _load_video_audio(video_path)
         rate = int(audio["sample_rate"])
         waveform = audio["waveform"][..., int(round(start_s * rate)):int(round((start_s + duration_s) * rate))]
-        if waveform.shape[-1] == 0:
-            waveform = torch.zeros(
-                (*audio["waveform"].shape[:-1], max(1, int(round(duration_s * rate)))),
-                dtype=audio["waveform"].dtype,
-            )
+        missing = max(1, int(round(duration_s * rate))) - waveform.shape[-1]
+        if missing > 0:
+            # No sound, or it ends before the picture: the rest is silence.
+            waveform = torch.nn.functional.pad(waveform, (0, missing))
         return (frames_tensor, fps, {"waveform": waveform, "sample_rate": rate})
 
     @classmethod
