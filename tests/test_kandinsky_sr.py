@@ -78,6 +78,20 @@ class KandinskySRTests(unittest.TestCase):
         self.assertEqual(api[convert_id]["inputs"]["value"], [t["Kandinsky6VSRUpscale"][0], 1])
         self.assertEqual(out["audio"], [t["Kandinsky6VSRUpscale"][0], 2])
 
+    def test_a_long_video_is_run_in_parts_on_the_models_frame_grid(self):
+        api, tool = self._tool(VIDEO)
+        video = _by_type(api)["StimmaVideoParam"][1]
+        # 361 frames is the model's budget and it takes 1 + 8k of them.
+        self.assertEqual((video["part_frames"], video["part_step"], video["max_fps"]), (361, 8, 25))
+        # Neighboring parts share frames, so the join fades instead of cutting.
+        self.assertEqual(video["part_overlap"], 16)
+        self.assertEqual((video["part_frames"] - 1) % video["part_step"], 0)
+        self.assertEqual(video["_stimma_part"], "")
+        # Nothing about parts reaches the caller: it is one video in, one out.
+        self.assertEqual(sorted(tool.parameter_schema["properties"]), ["input_videos", "scale_factor"])
+        self.assertIn("any length", tool.metadata["instructions"])
+        self.assertNotIn("Split", tool.metadata["instructions"])
+
     def test_every_bundle_file_has_a_manifest_source(self):
         api = _api(VIDEO, self.info)
         loader_files = [inputs[key] for _, inputs in _by_type(api).values() for key in

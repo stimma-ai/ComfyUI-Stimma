@@ -140,8 +140,9 @@ def _sweep_stale_artifacts(max_age_seconds: float = 24 * 3600, now: Optional[flo
     except Exception as e:
         logger.warning(f"Stale input artifact sweep skipped: {e}")
 
-    # Per-job temp output dirs and upload staging files in /tmp
-    for pattern in ("stimma_output_*", "stimma_upload_*"):
+    # Per-job temp output dirs, upload staging files, and the parts of a long
+    # video that was being run in parts, in /tmp
+    for pattern in ("stimma_output_*", "stimma_upload_*", "stimma_parts_*", "stimma_join_*"):
         for path in glob.glob(os.path.join(tmp_dir, pattern)):
             try:
                 if os.path.getmtime(path) >= cutoff:

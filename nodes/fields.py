@@ -344,8 +344,41 @@ class StimmaVideoParam:
             },
             "optional": {
                 # Agent-facing guidance for this input (role, order). Becomes the
-                # parameter's schema description. Keep LAST: widgets are positional.
+                # parameter's schema description.
                 "instructions": ("STRING", {"default": "", "multiline": True}),
+                # Everything below was appended later: widgets are positional,
+                # so new ones only ever go at the end.
+                #
+                # Long videos. A tool that takes a bounded number of frames per
+                # run sets part_frames, and Stimma then runs the workflow once
+                # per part and joins the results into one video with the
+                # source's sound. 0 runs the whole clip at once. Only for tools
+                # whose output frames line up one for one with the input's
+                # (upscalers, restorers); not for tools that use part of the
+                # clip by design (extend, loop, stitch).
+                "part_frames": ("INT", {
+                    "default": 0, "min": 0, "max": 100000,
+                    "tooltip": "Most frames the workflow takes in one run. Stimma runs longer videos "
+                               "in parts of this size and joins the results. 0 runs the whole video at once.",
+                }),
+                "part_step": ("INT", {
+                    "default": 1, "min": 1, "max": 1000,
+                    "tooltip": "The workflow takes part_frames, or that less a multiple of this. "
+                               "A model that wants 1 + 8k frames with part_frames 361 uses 8.",
+                }),
+                "part_overlap": ("INT", {
+                    "default": 0, "min": 0, "max": 1000,
+                    "tooltip": "Frames that neighboring parts share. The join fades from one part to the "
+                               "next across them, which hides the change in how a model renders each "
+                               "part. 0 joins parts with a hard cut.",
+                }),
+                "max_fps": ("INT", {
+                    "default": 0, "min": 0, "max": 240,
+                    "tooltip": "When running in parts, videos faster than this are brought down to it "
+                               "first. 0 keeps the video's own rate.",
+                }),
+                # Set by Stimma for each part; leave empty.
+                "_stimma_part": ("STRING", {"default": ""}),
             },
         }
 
@@ -355,10 +388,17 @@ class StimmaVideoParam:
     CATEGORY = "Stimma/Params"
 
     def execute(self, video, required=True, ui_control="video_picker", ui_order=0,
-                target_fps=0, instructions=""):
+                target_fps=0, instructions="", part_frames=0, part_step=1, part_overlap=0,
+                max_fps=0, _stimma_part=""):
         import torch
 
         video_path = folder_paths.get_annotated_filepath(video)
+
+        # One part of a long video: decode only its frames.
+        from stimma_video_parts import parse_part
+        part = parse_part(_stimma_part)
+        if part is not None:
+            return self._execute_part(video_path, part, int(target_fps or 0), int(max_fps or 0))
 
         # Decode video frames with OpenCV first — the frame count sizes the
         # silent-audio fallback for videos without an audio track.
@@ -405,6 +445,37 @@ class StimmaVideoParam:
         duration_s = frames_tensor.shape[0] / float(source_fps)
         audio = _load_video_audio(video_path, fallback_duration_s=duration_s)
         return (frames_tensor, source_fps, audio)
+
+    @staticmethod
+    def _execute_part(video_path, part, target_fps, max_fps):
+        """Frames, rate and sound for one part of the clip."""
+        import torch
+        from stimma_video_parts import mirror_tail, read_frames, source_indices, timeline_fps
+
+        indices = source_indices(
+            part["start"], part["count"], part["source_frames"], part["source_fps"],
+            target_fps, max_fps,
+        )
+        # A part that ends on a scene cut is filled out to a length the model
+        # takes with its own last frames; the video output leaves them out.
+        frames = mirror_tail(read_frames(video_path, indices), part.get("pad", 0))
+        frames_tensor = torch.from_numpy(frames).to(torch.float32).div_(255.0)
+        fps = timeline_fps(part["source_fps"], target_fps, max_fps)
+
+        # The part's own stretch of sound, for graphs that use it. The joined
+        # result takes its sound from the source file in one piece.
+        start_s = part["start"] / float(fps)
+        duration_s = frames_tensor.shape[0] / float(fps)
+        # A clip with no sound gets this part's length of silence below, not
+        # silence from the start of the clip.
+        audio = _load_video_audio(video_path)
+        rate = int(audio["sample_rate"])
+        waveform = audio["waveform"][..., int(round(start_s * rate)):int(round((start_s + duration_s) * rate))]
+        missing = max(1, int(round(duration_s * rate))) - waveform.shape[-1]
+        if missing > 0:
+            # No sound, or it ends before the picture: the rest is silence.
+            waveform = torch.nn.functional.pad(waveform, (0, missing))
+        return (frames_tensor, fps, {"waveform": waveform, "sample_rate": rate})
 
     @classmethod
     def IS_CHANGED(cls, video, required=True, ui_control="video_picker", ui_order=0,
