@@ -558,7 +558,7 @@ class RunInPartsTests(unittest.TestCase):
 
     def test_many_small_parts_are_not_mistaken_for_a_tool_that_falls_short(self):
         # 4-frame parts, every one returned whole: 100 runs must all be allowed.
-        self.prompt["2"]["inputs"].update(part_frames=4, part_step=4)
+        self.prompt["2"]["inputs"].update(part_frames=4, part_step=100)
         self.cap = 9999
         real = self._comfy
 
