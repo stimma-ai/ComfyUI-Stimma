@@ -466,7 +466,9 @@ class StimmaVideoParam:
         # result takes its sound from the source file in one piece.
         start_s = part["start"] / float(fps)
         duration_s = frames_tensor.shape[0] / float(fps)
-        audio = _load_video_audio(video_path, fallback_duration_s=start_s + duration_s)
+        # A clip with no sound gets this part's length of silence below, not
+        # silence from the start of the clip.
+        audio = _load_video_audio(video_path)
         rate = int(audio["sample_rate"])
         waveform = audio["waveform"][..., int(round(start_s * rate)):int(round((start_s + duration_s) * rate))]
         if waveform.shape[-1] == 0:

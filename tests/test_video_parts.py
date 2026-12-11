@@ -57,7 +57,7 @@ def _run(total, part_frames, part_step, tool=lambda count: count, overlap=0, cut
         if planned is None:
             break
         start, count, drop, blend, pad = planned
-        assert 0 <= pad < count
+        assert pad >= 0
         assert (part_frames - count - pad) % part_step == 0, "not a length the tool takes"
         returned = tool(count + pad)
         kept = min(returned, count)
@@ -145,8 +145,8 @@ class PlanTests(unittest.TestCase):
 
     def test_a_clip_shorter_than_any_accepted_length_is_filled_out(self):
         self.assertEqual(vp.next_part(0, 5, 361, 8), (0, 5, 0, 0, 4))
-        self.assertEqual(vp.next_part(0, 3, 361, 8), (0, 1, 0, 0, 0))
-        self.assertIsNone(vp.next_part(0, 3, 16, 8))
+        self.assertEqual(vp.next_part(0, 3, 361, 8), (0, 3, 0, 0, 6))
+        self.assertEqual(vp.next_part(0, 3, 16, 8), (0, 3, 0, 0, 5))
         self.assertIsNone(vp.next_part(10, 10, 361, 8))
 
 
@@ -156,12 +156,23 @@ class CutTests(unittest.TestCase):
     def test_each_shot_is_a_part_and_nothing_is_faded(self):
         # A cut every three seconds: each shot is a part. None is an accepted
         # length, so each is filled out with one frame of its own shot rather
-        # than one of the next. The clip's last 8 frames are too few to be a
-        # part and go with the shot before.
+        # than one of the next. That goes for the 8 frames of the last shot
+        # too: at the end of the part before, a model renders them worst.
         cuts = list(range(72, 800, 72))
         covered, parts = _run(800, 361, 8, overlap=16, cuts=cuts)
         self.assertEqual(covered, list(range(800)))
-        self.assertEqual(parts, [(72 * i, 72, 0, 0, 1) for i in range(10)] + [(720, 80, 0, 0, 1)])
+        self.assertEqual(parts, [(72 * i, 72, 0, 0, 1) for i in range(11)] + [(792, 8, 0, 0, 1)])
+
+    def test_a_shot_that_fits_in_a_part_is_never_joined_inside(self):
+        # Both shots fit, so the short last one must not push a join into the first.
+        covered, parts = _run(370, 361, 8, overlap=16, cuts=[345])
+        self.assertEqual(covered, list(range(370)))
+        self.assertEqual(parts, [(0, 345, 0, 0, 0), (345, 25, 0, 0, 0)])
+
+    def test_a_tool_with_one_accepted_length_still_covers_the_clip(self):
+        covered, parts = _run(500, 361, 361, overlap=16, cuts=[360])
+        self.assertEqual(covered, list(range(500)))
+        self.assertEqual(parts, [(0, 361, 0, 0, 0), (360, 140, 0, 1, 221)])
 
     def test_shots_too_short_to_be_a_part_share_one(self):
         cuts = [20, 40, 60, 200, 215, 400]
@@ -190,11 +201,10 @@ class CutTests(unittest.TestCase):
         self.assertEqual(parts[:2], [(0, 313, 0, 0, 0), (291, 73, 6, 16, 0)])
         self.assertEqual(parts[2][0], 364)
 
-    def test_a_cut_near_the_end_does_not_leave_a_sliver(self):
+    def test_a_short_last_shot_is_its_own_part(self):
         covered, parts = _run(800, 361, 8, overlap=16, cuts=[360, 760])
         self.assertEqual(covered, list(range(800)))
-        self.assertEqual(parts[0], (0, 360, 0, 0, 1))
-        self.assertEqual(parts[1:], [(360, 225, 0, 0, 0), (567, 233, 2, 16, 0)])
+        self.assertEqual(parts, [(0, 360, 0, 0, 1), (360, 225, 0, 0, 0), (567, 193, 2, 16, 0), (760, 40, 0, 0, 1)])
 
     def test_any_cuts_still_cover_every_frame_once_on_the_grid(self):
         import random
@@ -335,7 +345,9 @@ class FileTests(unittest.TestCase):
         frames = np.arange(6).reshape(6, 1, 1, 1)
         self.assertEqual(vp.mirror_tail(frames, 3).ravel().tolist(), [0, 1, 2, 3, 4, 5, 4, 3, 2])
         self.assertEqual(vp.mirror_tail(frames, 0).ravel().tolist(), [0, 1, 2, 3, 4, 5])
-        self.assertEqual(len(vp.mirror_tail(frames, 99)), 11)
+        # More to fill than the part has: back and forth.
+        self.assertEqual(vp.mirror_tail(frames[:3], 6).ravel().tolist(), [0, 1, 2, 1, 0, 1, 2, 1, 0])
+        self.assertEqual(vp.mirror_tail(frames[:1], 3).ravel().tolist(), [0, 0, 0, 0])
 
     def test_the_output_writes_only_the_frames_it_is_told_to_keep(self):
         import importlib
@@ -537,6 +549,14 @@ class RunInPartsTests(unittest.TestCase):
         self.assertEqual(len(encodes), 1, "only the last part, which reaches back two frames, is trimmed")
         self.assertEqual(self.requests[:3], [(0, 96, 1), (96, 96, 1), (192, 96, 1)])
         self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
+
+    def test_a_plan_that_stops_early_fails_the_job(self):
+        real = vp.next_part
+        with mock.patch.object(vp, "next_part", lambda position, *a: real(position, *a) if position < 97 else None):
+            with self.assertRaises(RuntimeError) as raised:
+                self._go()
+        self.assertIn("stopped at 0:04 of 0:16", str(raised.exception))
+        self.assertFalse(os.path.exists(self._result()))
 
     def test_a_part_that_fails_once_is_run_again(self):
         self.failures = {194: 1}

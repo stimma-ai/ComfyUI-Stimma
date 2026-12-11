@@ -121,12 +121,12 @@ def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
     renderings of the same shot shows. The shared frames never reach back past
     the start of the shot.
 
-    What is left after the last full part is shared between the final two
-    parts, so a clip never ends on a sliver that gives the model almost nothing
+    What is left of a long shot after the last full part is shared between two
+    parts, so a shot never ends on a sliver that gives the model almost nothing
     to work from. A part that is not an accepted length reaches further back
     into its own shot when it can, and the extra ``drop`` frames are dropped
-    from its head when the parts are joined. Returns None when nothing more can
-    be run.
+    from its head when the parts are joined. Returns None only when the clip is
+    covered.
     """
     part_step = max(int(part_step), 1)
     remaining = total - position
@@ -138,12 +138,14 @@ def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
     start = position - blend
     need = remaining + blend
     reach = start + part_frames
-    # No part, and nothing left after one, is shorter than this.
+    # A part does not end on a cut sooner than this. A short last shot is
+    # still its own part: at the end of the part before, it is the few frames
+    # of a new shot that a model renders worst.
     least = shortest_part(part_frames, part_step)
 
     # End on the first scene cut far enough along, or on the end of the clip.
     end = next(
-        (c for c in cuts if position + least <= c <= reach and total - c >= least),
+        (c for c in cuts if position + least <= c <= reach),
         total if total <= reach else None,
     )
     if end is not None:
@@ -154,14 +156,7 @@ def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
             return start, count, 0, blend, 0
         if start - extra >= shot:
             return start - extra, length, extra, blend, 0
-        if extra < count:
-            return start, count, 0, blend, extra
-        # Too few frames to fill a part out with: run what fits. Whatever no
-        # accepted length covers is left off.
-        down = _length_at_most(need, part_frames, part_step)
-        if down <= blend:
-            return None
-        return start, down, 0, blend, 0
+        return start, count, 0, blend, extra
 
     # The shot runs past this part: join inside it.
     if need + blend > 2 * part_frames:
@@ -180,7 +175,7 @@ def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
 
 
 def shortest_part(part_frames: int, part_step: int = 1) -> int:
-    """Fewest new frames a part is planned to cover (the clip's last may be fewer)."""
+    """Fewest new frames a part is planned to cover (the clip's last shot may be fewer)."""
     return max(part_frames // 8, max(int(part_step), 1))
 
 
@@ -276,14 +271,17 @@ def mirror_tail(frames, pad: int):
     """``frames`` followed by ``pad`` more: its last frames again, in reverse.
 
     Fills a part out to a length the tool accepts with more of the same shot,
-    so the model is never handed a few frames of the next one.
+    so the model is never handed a few frames of the next one. When there are
+    more to fill than the part has, it plays back and forth.
     """
     import numpy as np
 
-    pad = min(int(pad), len(frames) - 1)
-    if pad <= 0:
+    count = len(frames)
+    if pad <= 0 or count == 0:
         return frames
-    return np.concatenate([frames, frames[-2:-2 - pad:-1]], axis=0)
+    period = max(2 * count - 2, 1)
+    steps = [(count + i) % period for i in range(int(pad))]
+    return np.concatenate([frames, frames[[m if m < count else period - m for m in steps]]], axis=0)
 
 
 def read_frames(path: str, indices: List[int]):

@@ -694,6 +694,12 @@ async def _run_in_parts(
 
         if not segments:
             raise RuntimeError("The video has no frames this tool can take")
+        if position < total:
+            # Never hand back a video that stops early as if it were whole.
+            raise RuntimeError(
+                f"The video could not be finished in parts: it stopped at {_clock(position, fps)} "
+                f"of {_clock(total, fps)}"
+            )
 
         final_path = os.path.join(output_dir, plan["output_node"], "stimma_output_0000.mp4")
         join = asyncio.ensure_future(asyncio.to_thread(
