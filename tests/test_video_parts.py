@@ -43,27 +43,36 @@ def _await(coro):
         loop.close()
 
 
-def _run(total, part_frames, part_step, tool=lambda count: count, overlap=0):
+def _run(total, part_frames, part_step, tool=lambda count: count, overlap=0, cuts=None):
     """Walk a plan against a tool that returns ``tool(count)`` leading frames.
 
     Returns the frames written, in order, and the parts as planned. With an
     overlap, a part's first ``blend`` frames are faded with the part before, so
-    they must be exactly the frames that part ended on.
+    they must be exactly the frames that part ended on. With ``cuts``, the
+    parts come back whole, as ``(start, count, drop, blend, pad)``.
     """
     covered, position, parts = [], 0, []
     while True:
-        planned = vp.next_part(position, total, part_frames, part_step, overlap)
+        planned = vp.next_part(position, total, part_frames, part_step, overlap, cuts or ())
         if planned is None:
             break
-        start, count, drop, blend = planned
-        returned = tool(count)
-        assert returned - drop - blend > 0
+        start, count, drop, blend, pad = planned
+        assert 0 <= pad < count
+        assert (part_frames - count - pad) % part_step == 0, "not a length the tool takes"
+        returned = tool(count + pad)
+        kept = min(returned, count)
+        assert kept - drop - blend > 0
         assert start + drop + blend == position, "a part must begin where the one before ends"
         assert blend == 0 or position - blend >= (parts[-1][0] + parts[-1][2]), "fade reaches past the part before"
-        covered.extend(range(start + drop + blend, start + returned))
-        parts.append((start, count, drop) if not overlap else (start, count, drop, blend))
-        position = start + returned
-        if returned < count:
+        assert not any(position - blend < c <= position for c in cuts or () if blend), "fade crosses a scene cut"
+        covered.extend(range(start + drop + blend, start + kept))
+        if cuts is not None:
+            parts.append(planned)
+        else:
+            assert pad == 0
+            parts.append((start, count, drop) if not overlap else (start, count, drop, blend))
+        position = start + kept
+        if returned < count + pad:
             part_frames = min(part_frames, returned)
         assert len(parts) < 10000
     return covered, parts
@@ -96,7 +105,7 @@ class PlanTests(unittest.TestCase):
                 self.assertEqual((361 - count) % 8, 0, total)
 
     def test_a_tail_already_on_the_grid_needs_no_overlap(self):
-        self.assertEqual(vp.next_part(361, 361 + 25, 361, 8), (361, 25, 0, 0))
+        self.assertEqual(vp.next_part(361, 361 + 25, 361, 8), (361, 25, 0, 0, 0))
 
     def test_neighbors_share_frames_so_the_join_can_fade(self):
         covered, parts = _run(8688, 361, 8, _floor_grid(361), overlap=16)
@@ -134,10 +143,91 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(covered, list(range(1000)))
         self.assertEqual(parts, [(0, 300, 0), (300, 300, 0), (600, 200, 0), (800, 200, 0)])
 
-    def test_a_clip_shorter_than_the_grid_can_hold_runs_what_fits(self):
-        self.assertEqual(vp.next_part(0, 5, 361, 8), (0, 1, 0, 0))
+    def test_a_clip_shorter_than_any_accepted_length_is_filled_out(self):
+        self.assertEqual(vp.next_part(0, 5, 361, 8), (0, 5, 0, 0, 4))
+        self.assertEqual(vp.next_part(0, 3, 361, 8), (0, 1, 0, 0, 0))
         self.assertIsNone(vp.next_part(0, 3, 16, 8))
         self.assertIsNone(vp.next_part(10, 10, 361, 8))
+
+
+class CutTests(unittest.TestCase):
+    """Parts end on scene cuts, where a join cannot be seen."""
+
+    def test_each_shot_is_a_part_and_nothing_is_faded(self):
+        # A cut every three seconds: each shot is a part. None is an accepted
+        # length, so each is filled out with one frame of its own shot rather
+        # than one of the next. The clip's last 8 frames are too few to be a
+        # part and go with the shot before.
+        cuts = list(range(72, 800, 72))
+        covered, parts = _run(800, 361, 8, overlap=16, cuts=cuts)
+        self.assertEqual(covered, list(range(800)))
+        self.assertEqual(parts, [(72 * i, 72, 0, 0, 1) for i in range(10)] + [(720, 80, 0, 0, 1)])
+
+    def test_shots_too_short_to_be_a_part_share_one(self):
+        cuts = [20, 40, 60, 200, 215, 400]
+        covered, parts = _run(600, 361, 8, overlap=16, cuts=cuts)
+        self.assertEqual(covered, list(range(600)))
+        self.assertEqual([(start, count) for start, count, _, _, _ in parts], [(0, 60), (60, 140), (200, 200), (400, 200)])
+
+    def test_a_shot_longer_than_a_part_is_joined_inside_with_a_fade(self):
+        covered, parts = _run(1000, 361, 8, overlap=16, cuts=[500])
+        self.assertEqual(covered, list(range(1000)))
+        self.assertEqual(parts, [
+            (0, 361, 0, 0, 0),
+            # Ends on the cut; reaches further back into its own shot to make
+            # an accepted length, and fades over 16 frames of it.
+            (339, 161, 6, 16, 0),
+            # Starts on the cut: nothing shared with the shot before.
+            (500, 257, 0, 0, 0),
+            (735, 265, 6, 16, 0),
+        ])
+
+    def test_a_join_inside_a_shot_keeps_clear_of_the_shots_end(self):
+        # A full part would stop three frames short of the cut and leave the
+        # next part three frames of this shot to start from.
+        covered, parts = _run(1000, 361, 8, overlap=16, cuts=[364])
+        self.assertEqual(covered, list(range(1000)))
+        self.assertEqual(parts[:2], [(0, 313, 0, 0, 0), (291, 73, 6, 16, 0)])
+        self.assertEqual(parts[2][0], 364)
+
+    def test_a_cut_near_the_end_does_not_leave_a_sliver(self):
+        covered, parts = _run(800, 361, 8, overlap=16, cuts=[360, 760])
+        self.assertEqual(covered, list(range(800)))
+        self.assertEqual(parts[0], (0, 360, 0, 0, 1))
+        self.assertEqual(parts[1:], [(360, 225, 0, 0, 0), (567, 233, 2, 16, 0)])
+
+    def test_any_cuts_still_cover_every_frame_once_on_the_grid(self):
+        import random
+        rng = random.Random(7)
+        for _ in range(400):
+            total = rng.randrange(362, 4000)
+            cuts = sorted(rng.sample(range(1, total), rng.randrange(0, 1 + total // 40)))
+            for overlap in (0, 16):
+                covered, parts = _run(total, 361, 8, overlap=overlap, cuts=cuts)
+                self.assertEqual(covered, list(range(total)), (total, cuts, overlap))
+                # A part that had to be filled out is one that ends on a cut
+                # or on the end of the clip.
+                for start, count, _, _, pad in parts:
+                    self.assertTrue(not pad or start + count in cuts + [total], (total, cuts, overlap))
+
+    def test_cuts_survive_a_tool_that_returns_less(self):
+        cuts = list(range(72, 2000, 72))
+        covered, _ = _run(2000, 361, 8, _floor_grid(241), overlap=16, cuts=cuts)
+        self.assertEqual(covered, list(range(2000)))
+
+    def test_a_cut_is_a_sharp_change_that_stands_out_from_its_neighbors(self):
+        quiet = [0.0, 1, 1, 2, 1, 1, 2, 1, 1, 1]
+        self.assertEqual(vp.cuts_from_scores(quiet), [])
+        self.assertEqual(vp.cuts_from_scores(quiet[:5] + [40.0] + quiet[5:]), [5])
+        # Fast motion: large changes on every frame, none of them a cut.
+        self.assertEqual(vp.cuts_from_scores([0.0] + [20.0, 24.0, 19.0, 26.0] * 5), [])
+        # A flash: out and back are both sharp.
+        self.assertEqual(vp.cuts_from_scores(quiet[:4] + [50.0, 50.0] + quiet[4:]), [4, 5])
+
+    def test_cuts_follow_the_clip_onto_a_slower_timeline(self):
+        # 60 fps brought down to 25: timeline frame j is source frame round(2.4 j).
+        self.assertEqual(vp.timeline_cuts([0, 12, 13, 599], 600, 60.0, 0, 25), [5, 6])
+        self.assertEqual(vp.timeline_cuts([100], 600, 24.0, 0, 25), [100])
 
 
 class TimelineTests(unittest.TestCase):
@@ -178,8 +268,10 @@ class TimelineTests(unittest.TestCase):
         self.assertIsNone(vp.parse_part(json.dumps({"start": 0, "count": 9})))
         self.assertEqual(
             vp.parse_part(json.dumps({"start": 9, "count": 9, "source_frames": 40, "source_fps": 24})),
-            {"start": 9, "count": 9, "source_frames": 40, "source_fps": 24.0},
+            {"start": 9, "count": 9, "source_frames": 40, "source_fps": 24.0, "pad": 0},
         )
+        self.assertEqual(
+            vp.parse_part(json.dumps({"start": 9, "count": 9, "pad": 3, "source_frames": 40, "source_fps": 24}))["pad"], 3)
 
 
 # --- Real files --------------------------------------------------------------
@@ -230,6 +322,33 @@ class FileTests(unittest.TestCase):
         self.assertEqual([_decode(f) for f in got], [50, 51, 51, 60, 119])
         with self.assertRaises(RuntimeError):
             vp.read_frames(src, [119, 120])
+
+    def test_cuts_are_found_where_the_picture_changes_at_once(self):
+        # Each shot drifts slowly; the next one starts somewhere else entirely.
+        def shot(base, length):
+            return [np.full((H, W, 3), base + i // 4, dtype=np.uint8) for i in range(length)]
+        src = os.path.join(self.dir, "src.mp4")
+        _write(src, shot(30, 50) + shot(180, 31) + shot(90, 40))
+        self.assertEqual(vp.find_cuts(src), (121, 24.0, [50, 81]))
+
+    def test_a_part_is_filled_out_with_its_own_last_frames_in_reverse(self):
+        frames = np.arange(6).reshape(6, 1, 1, 1)
+        self.assertEqual(vp.mirror_tail(frames, 3).ravel().tolist(), [0, 1, 2, 3, 4, 5, 4, 3, 2])
+        self.assertEqual(vp.mirror_tail(frames, 0).ravel().tolist(), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(len(vp.mirror_tail(frames, 99)), 11)
+
+    def test_the_output_writes_only_the_frames_it_is_told_to_keep(self):
+        import importlib
+        package = types.ModuleType("parts_test_nodes")
+        package.__path__ = [str(ROOT / "nodes")]
+        with mock.patch.dict(sys.modules, {"parts_test_nodes": package, "folder_paths": types.ModuleType("folder_paths")}):
+            module = importlib.import_module("parts_test_nodes.outputs")
+            frames = np.stack([_coded(i) for i in list(range(30)) + [28, 27, 26]]).astype(np.float32) / 255.0
+            for keep, expected in ((30, 30), (0, 33), (99, 33)):
+                out = os.path.join(self.dir, f"keep{keep}")
+                module.StimmaVideoOutput().execute(frames, fps=24, _stimma_output_dir=out, _stimma_keep_frames=keep)
+                got = _read_all(os.path.join(out, "stimma_output_0000.mp4"))
+                self.assertEqual(got, (list(range(30)) + [28, 27, 26])[:expected])
 
     def test_join_drops_the_overlap_and_keeps_the_sound_in_one_piece(self):
         src = os.path.join(self.dir, "src.mp4")
@@ -307,6 +426,11 @@ class RunInPartsTests(unittest.TestCase):
         self.requests = []
         self.cap = 97
         self.failures = {}
+        # The coded frames jump every 24, which would read as scene cuts.
+        self.cuts = []
+        patcher = mock.patch.object(vp, "find_cuts", lambda path: (*vp.probe_source(path), list(self.cuts)))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.out_dir = os.path.join(self.dir, "out")
         fake = SimpleNamespace(get_annotated_filepath=lambda name: self.src)
         patcher = mock.patch.dict(sys.modules, {"folder_paths": fake})
@@ -319,15 +443,17 @@ class RunInPartsTests(unittest.TestCase):
     async def _comfy(self, instance, prompt, context, workflow, prompt_ids):
         """Take the part the way the video input does; return what a 1 + 8k tool would."""
         part = vp.parse_part(prompt["2"]["inputs"]["_stimma_part"])
-        self.requests.append((part["start"], part["count"]))
+        self.requests.append((part["start"], part["count"]) + ((part["pad"],) if part["pad"] else ()))
         prompt_ids.append(f"prompt-{len(self.requests)}")
         if self.failures.get(part["start"], 0) > 0:
             self.failures[part["start"]] -= 1
             raise executor._ExecutionError("ComfyUI execution error: out of memory")
         await context.report_progress(0.5)
         indices = vp.source_indices(part["start"], part["count"], part["source_frames"], part["source_fps"], 0, 25)
-        frames = vp.read_frames(self.src, indices)
+        frames = vp.mirror_tail(vp.read_frames(self.src, indices), part["pad"])
         keep = 1 + ((min(len(frames), self.cap) - 1) // 8) * 8
+        # The video output writes only the frames that are the clip's own.
+        keep = min(keep, prompt["17"]["inputs"].get("_stimma_keep_frames") or keep)
         out = os.path.join(prompt["17"]["inputs"]["_stimma_output_dir"], "stimma_output_0000.mp4")
         _write(out, list(frames[:keep]))
         await context.report_progress(0.9)
@@ -385,6 +511,32 @@ class RunInPartsTests(unittest.TestCase):
         joined = vp.read_frames(self._result(), [40, 89 + 40])
         self.assertAlmostEqual(float(joined[0].astype(float).mean()), parts[0], delta=1.0)
         self.assertAlmostEqual(float(joined[1].astype(float).mean()), parts[89], delta=1.0)
+
+    def test_parts_end_on_scene_cuts_and_their_filling_is_left_behind(self):
+        self.prompt["2"]["inputs"]["part_overlap"] = 8
+        self.cuts = [90, 130, 300]
+        plan = self._go()
+        self.assertEqual(plan["cuts"], [90, 130, 300])
+        self.assertEqual(self.requests, [
+            (0, 90, 7),     # ends on the cut at 90, filled out to 97
+            (90, 40, 1),    # one whole shot
+            (130, 97),      # the next shot runs 170 frames: a full part of it
+            (219, 81),      # shares 8 frames with that part and ends on the cut at 300
+            (300, 57),
+            (343, 57),
+        ])
+        self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
+        self.assertTrue(vp._has_audio(self._result()))
+
+    def test_only_cuts_means_parts_are_copied_not_encoded_again(self):
+        self.cuts = [96, 192, 288]
+        with mock.patch.object(vp, "_join_blended", side_effect=AssertionError("no join here fades")), \
+                mock.patch.object(vp, "_run_ffmpeg", wraps=vp._run_ffmpeg) as ffmpeg:
+            self._go()
+        encodes = [c.args[0] for c in ffmpeg.call_args_list if "libx264" in c.args[0]]
+        self.assertEqual(len(encodes), 1, "only the last part, which reaches back two frames, is trimmed")
+        self.assertEqual(self.requests[:3], [(0, 96, 1), (96, 96, 1), (192, 96, 1)])
+        self.assertEqual(_read_all(self._result()), list(range(self.TOTAL)))
 
     def test_a_part_that_fails_once_is_run_again(self):
         self.failures = {194: 1}

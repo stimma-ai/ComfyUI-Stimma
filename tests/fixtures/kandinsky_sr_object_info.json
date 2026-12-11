@@ -497,6 +497,14 @@
     ],
     "sidecars": [
      "STIMMA_SIDECARS"
+    ],
+    "_stimma_keep_frames": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 1000000
+     }
     ]
    }
   },
@@ -511,7 +519,8 @@
     "generate_audio",
     "_stimma_output_dir",
     "remove_audio",
-    "sidecars"
+    "sidecars",
+    "_stimma_keep_frames"
    ]
   },
   "is_input_list": false,

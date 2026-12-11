@@ -450,13 +450,15 @@ class StimmaVideoParam:
     def _execute_part(video_path, part, target_fps, max_fps):
         """Frames, rate and sound for one part of the clip."""
         import torch
-        from stimma_video_parts import read_frames, source_indices, timeline_fps
+        from stimma_video_parts import mirror_tail, read_frames, source_indices, timeline_fps
 
         indices = source_indices(
             part["start"], part["count"], part["source_frames"], part["source_fps"],
             target_fps, max_fps,
         )
-        frames = read_frames(video_path, indices)
+        # A part that ends on a scene cut is filled out to a length the model
+        # takes with its own last frames; the video output leaves them out.
+        frames = mirror_tail(read_frames(video_path, indices), part.get("pad", 0))
         frames_tensor = torch.from_numpy(frames).to(torch.float32).div_(255.0)
         fps = timeline_fps(part["source_fps"], target_fps, max_fps)
 

@@ -16,9 +16,10 @@ import os
 import shutil
 import subprocess
 import tempfile
+from bisect import bisect_left, bisect_right
 from collections import deque
 from fractions import Fraction
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 # A source rate this close to a whole number is treated as that number when
 # deciding whether the joined result needs its timestamps restored.
@@ -88,58 +89,141 @@ def _length_at_most(frames: int, part_frames: int, part_step: int) -> int:
     return max(part_frames - steps * part_step, 0)
 
 
+def _shot_start(position: int, cuts: Sequence[int]) -> int:
+    """First frame of the shot that ``position`` is in."""
+    i = bisect_right(cuts, position)
+    return cuts[i - 1] if i else 0
+
+
 def next_part(position: int, total: int, part_frames: int, part_step: int = 1,
-              overlap: int = 0) -> Optional[Tuple[int, int, int, int]]:
-    """The next part to run, as ``(start, count, drop, blend)``.
+              overlap: int = 0, cuts: Sequence[int] = ()) -> Optional[Tuple[int, int, int, int, int]]:
+    """The next part to run, as ``(start, count, drop, blend, pad)``.
 
-    ``position`` is the first frame not yet covered. The tool accepts lengths
-    ``part_frames - k * part_step``.
+    ``position`` is the first frame not yet covered. The part is the clip's
+    frames ``start`` to ``start + count``, followed by ``pad`` more that repeat
+    its last frames in reverse. The tool accepts lengths ``part_frames - k *
+    part_step``, and ``count + pad`` is always one of them.
 
-    Each part after the first starts ``overlap`` frames back, so neighbors
-    share those frames and the join can fade from one to the other: ``blend``
-    is how many of this part's frames are faded with the end of the part before.
-    A model renders each part a little differently, and a hard cut between two
-    renderings of the same shot shows.
+    ``cuts`` are the frames where a new shot begins. A part ends on the first
+    one that leaves it a fair length, so a part is a shot, or a few short ones.
+    A join on a cut cannot be seen: the picture changes completely at that
+    frame anyway. And a model renders a shot best when the shot is all it is
+    given. The first frames of a shot come out soft when it starts part way
+    into a part, and badly wrong when they are a part's last few frames. A part
+    that ends on a cut is rarely an accepted length, so it is filled out with
+    ``pad`` frames that are thrown away again.
+
+    Only a shot longer than one part is joined inside the shot. There each
+    part after the first starts ``overlap`` frames back, so neighbors share
+    those frames and the join can fade from one to the other: ``blend`` is how
+    many of this part's frames are faded with the end of the part before. A
+    model renders each part a little differently, and a hard cut between two
+    renderings of the same shot shows. The shared frames never reach back past
+    the start of the shot.
 
     What is left after the last full part is shared between the final two
     parts, so a clip never ends on a sliver that gives the model almost nothing
-    to work from. A final part that is not an accepted length is anchored to the
-    end of the clip and rounded up, so it reaches further back than the overlap;
-    the extra ``drop`` frames are dropped from its head when the parts are
-    joined. Returns None when nothing more can be run.
+    to work from. A part that is not an accepted length reaches further back
+    into its own shot when it can, and the extra ``drop`` frames are dropped
+    from its head when the parts are joined. Returns None when nothing more can
+    be run.
     """
     part_step = max(int(part_step), 1)
     remaining = total - position
     if remaining <= 0 or part_frames <= 0:
         return None
-    blend = max(min(int(overlap), position, (part_frames - 1) // 2), 0)
+    cuts = sorted({int(c) for c in cuts if 0 < int(c) < total})
+    shot = _shot_start(position, cuts)
+    blend = max(min(int(overlap), position - shot, (part_frames - 1) // 2), 0)
     start = position - blend
     need = remaining + blend
+    reach = start + part_frames
+    # No part, and nothing left after one, is shorter than this.
+    least = shortest_part(part_frames, part_step)
+
+    # End on the first scene cut far enough along, or on the end of the clip.
+    end = next(
+        (c for c in cuts if position + least <= c <= reach and total - c >= least),
+        total if total <= reach else None,
+    )
+    if end is not None:
+        count = end - start
+        length = _length_at_least(count, part_frames, part_step)
+        extra = length - count
+        if extra == 0:
+            return start, count, 0, blend, 0
+        if start - extra >= shot:
+            return start - extra, length, extra, blend, 0
+        if extra < count:
+            return start, count, 0, blend, extra
+        # Too few frames to fill a part out with: run what fits. Whatever no
+        # accepted length covers is left off.
+        down = _length_at_most(need, part_frames, part_step)
+        if down <= blend:
+            return None
+        return start, down, 0, blend, 0
+
+    # The shot runs past this part: join inside it.
     if need + blend > 2 * part_frames:
-        return start, part_frames, 0, blend
-    if need > part_frames:
+        count = part_frames
+    else:
         # Two parts finish the clip, with one more overlap between them.
         half = -(-(need + blend) // 2)
-        return start, _length_at_least(half, part_frames, part_step), 0, blend
-    up = _length_at_least(need, part_frames, part_step)
-    if up == need:
-        return start, need, 0, blend
-    if up <= total:
-        return total - up, up, up - need, blend
-    # The whole clip is shorter than the smallest length that would hold the
-    # tail: run what fits. Whatever no accepted length covers is left off.
-    down = _length_at_most(need, part_frames, part_step)
-    if down <= blend:
-        return None
-    return start, down, 0, blend
+        count = _length_at_least(half, part_frames, part_step)
+    # Leave the next part a fair run of this shot before its next cut.
+    i = bisect_left(cuts, start + count)
+    if i < len(cuts) and cuts[i] - (start + count) < least:
+        shorter = _length_at_most(cuts[i] - least - start, part_frames, part_step)
+        if shorter - blend >= least:
+            count = shorter
+    return start, count, 0, blend, 0
 
 
-def estimated_parts(total: int, part_frames: int, overlap: int = 0) -> int:
-    stride = max(part_frames - min(max(overlap, 0), (part_frames - 1) // 2), 1)
-    return max(1, -(-total // stride))
+def shortest_part(part_frames: int, part_step: int = 1) -> int:
+    """Fewest new frames a part is planned to cover (the clip's last may be fewer)."""
+    return max(part_frames // 8, max(int(part_step), 1))
 
 
 # --- Reading ----------------------------------------------------------------
+
+
+# A frame starts a new shot when it differs from the one before by at least
+# this much (mean absolute difference of two thumbnails, 0-255) and by this
+# many times what is usual for the frames around it. Both are set well above
+# what fast motion reaches, so a cut that is missed costs a faded join and a
+# cut that is not there is rare.
+_CUT_SCORE = 12.0
+_CUT_RATIO = 4.0
+_CUT_NEIGHBORS = 4
+_CUT_THUMBNAIL = (48, 27)
+
+
+def _scan(path: str, score: bool):
+    import cv2
+    import numpy as np
+
+    cap = cv2.VideoCapture(path)
+    scores: List[float] = []
+    try:
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+        frames = 0
+        before = None
+        while cap.grab():
+            frames += 1
+            if not score:
+                continue
+            ok, bgr = cap.retrieve()
+            if not ok:
+                # Not a frame the detector can judge; never call it a cut.
+                scores.append(0.0)
+                before = None
+                continue
+            small = cv2.resize(bgr, _CUT_THUMBNAIL, interpolation=cv2.INTER_AREA).astype(np.int16)
+            scores.append(0.0 if before is None else float(np.abs(small - before).mean()))
+            before = small
+    finally:
+        cap.release()
+    return frames, fps, scores
 
 
 def probe_source(path: str) -> Tuple[int, float]:
@@ -148,17 +232,58 @@ def probe_source(path: str) -> Tuple[int, float]:
     Counting walks the file with the same decoder the node reads frames with,
     so a part's frame numbers mean the same thing in both places.
     """
-    import cv2
-
-    cap = cv2.VideoCapture(path)
-    try:
-        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
-        frames = 0
-        while cap.grab():
-            frames += 1
-    finally:
-        cap.release()
+    frames, fps, _ = _scan(path, False)
     return frames, fps
+
+
+def cuts_from_scores(scores: Sequence[float]) -> List[int]:
+    """Frames that start a new shot, given each frame's change from the last."""
+    cuts = []
+    for i, value in enumerate(scores):
+        if i == 0 or value < _CUT_SCORE:
+            continue
+        around = sorted(
+            list(scores[max(i - _CUT_NEIGHBORS, 1):i]) + list(scores[i + 1:i + 1 + _CUT_NEIGHBORS])
+        )
+        usual = around[len(around) // 2] if around else 0.0
+        if value >= _CUT_RATIO * usual:
+            cuts.append(i)
+    return cuts
+
+
+def find_cuts(path: str) -> Tuple[int, float, List[int]]:
+    """``probe_source`` plus the source frames where a new shot begins.
+
+    Hard cuts only. A dissolve has no single frame to join on, so a part that
+    ends inside one is joined like any other place inside a shot.
+    """
+    frames, fps, scores = _scan(path, True)
+    return frames, fps, cuts_from_scores(scores)
+
+
+def timeline_cuts(cuts: Sequence[int], source_frames: int, source_fps: float,
+                  target_fps: int = 0, max_fps: int = 0) -> List[int]:
+    """Where source-frame cuts fall on the conformed timeline."""
+    indices = source_indices(
+        0, timeline_frames(source_frames, source_fps, target_fps, max_fps),
+        source_frames, source_fps, target_fps, max_fps,
+    )
+    placed = {bisect_left(indices, int(c)) for c in cuts}
+    return sorted(j for j in placed if 0 < j < len(indices))
+
+
+def mirror_tail(frames, pad: int):
+    """``frames`` followed by ``pad`` more: its last frames again, in reverse.
+
+    Fills a part out to a length the tool accepts with more of the same shot,
+    so the model is never handed a few frames of the next one.
+    """
+    import numpy as np
+
+    pad = min(int(pad), len(frames) - 1)
+    if pad <= 0:
+        return frames
+    return np.concatenate([frames, frames[-2:-2 - pad:-1]], axis=0)
 
 
 def read_frames(path: str, indices: List[int]):
@@ -207,10 +332,11 @@ def parse_part(value) -> Optional[dict]:
             "count": int(part["count"]),
             "source_frames": int(part["source_frames"]),
             "source_fps": float(part["source_fps"]),
+            "pad": int(part.get("pad") or 0),
         }
     except (KeyError, TypeError, ValueError):
         return None
-    if part["count"] <= 0 or part["start"] < 0 or part["source_frames"] <= 0:
+    if part["count"] <= 0 or part["start"] < 0 or part["source_frames"] <= 0 or part["pad"] < 0:
         return None
     return part
 

@@ -194,6 +194,9 @@ class StimmaVideoOutput:
                 # widgets_values stay aligned with the input order.
                 "remove_audio": ("BOOLEAN", {"default": False}),
                 "sidecars": ("STIMMA_SIDECARS",),
+                # Set by Stimma for one part of a long video: only this many
+                # frames are the video's own, and the rest are not written.
+                "_stimma_keep_frames": ("INT", {"default": 0, "min": 0, "max": 1000000}),
             },
         }
 
@@ -203,7 +206,8 @@ class StimmaVideoOutput:
     CATEGORY = "Stimma/Outputs"
 
     def execute(self, frames, fps=16, filename_prefix="Stimma", audio=None,
-                generate_audio=True, _stimma_output_dir="", remove_audio=False, sidecars=None):
+                generate_audio=True, _stimma_output_dir="", remove_audio=False, sidecars=None,
+                _stimma_keep_frames=0):
         import folder_paths
         import tempfile
         import subprocess
@@ -214,6 +218,9 @@ class StimmaVideoOutput:
         except ImportError:
             torch = None
 
+        keep_frames = int(_stimma_keep_frames or 0)
+        if 0 < keep_frames < int(frames.shape[0]):
+            frames = frames[:keep_frames]
         num_frames = int(frames.shape[0])
         height = int(frames.shape[1])
         width = int(frames.shape[2])

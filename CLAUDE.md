@@ -86,7 +86,7 @@ Protocol reference: https://github.com/stimma-ai/stimma-tools-protocol
 | `StimmaLoraLoader` | LoRA selection (10 slots) | `path_filter`, `lora_1`..`lora_10`, `strength_1`..`strength_10` |
 | `StimmaPairedLoraLoader` | Paired LoRA (high/low noise) | `path_filter` |
 | `StimmaImageOutput` | Output image | `_stimma_output_dir` (hidden) |
-| `StimmaVideoOutput` | Output video | `_stimma_output_dir` (hidden) |
+| `StimmaVideoOutput` | Output video | `_stimma_output_dir`, `_stimma_keep_frames` (hidden) |
 | `StimmaLayoutGroup` | UI layout group | `group_label`, `param_names`, `collapsed` |
 
 Standard STP task types include `text-to-image`, `image-to-image`, `text-to-video`,
@@ -145,11 +145,21 @@ or simply what fits in memory as frames). When a workflow's `StimmaVideoParam`
 sets `part_frames`, the executor runs the same workflow once per part and joins
 the results, so the caller sees one job and one video of the full length.
 Nothing about parts is in the tool schema. `part_step` says which lengths the
-model takes (`part_frames - k * part_step`); `part_overlap` makes neighbors
-share frames, which the join fades across (a model renders each part a little
-differently, and a hard cut between two renderings of one shot shows);
-`max_fps` conforms faster clips once, on one timeline for the whole clip,
-before cutting. The plan, the frame
+model takes (`part_frames - k * part_step`); `max_fps` conforms faster clips
+once, on one timeline for the whole clip, before cutting.
+
+Where parts meet is chosen to hide the joins. The executor finds the clip's
+hard cuts (`find_cuts`) and `next_part` ends each part on the first cut that
+leaves it a fair length, so a part is a shot, or a few short ones. A join on a
+cut cannot be seen, and a model renders a shot best alone: its first frames
+come out soft when the shot starts part way into a part, and wrong when they
+are a part's last few frames. Such a part is filled out to an accepted length
+with its own last frames in reverse (`pad`); the executor sets
+`_stimma_keep_frames` on the `StimmaVideoOutput` so they are never encoded.
+Only a shot longer than one part is joined
+inside the shot; there `part_overlap` makes neighbors share frames, which the
+join fades across (a model renders each part a little differently, and a hard
+cut between two renderings of one shot shows). The plan, the frame
 reader and the join are in `stimma_video_parts.py` (shared by the node and the
 executor); the loop is `_run_in_parts` in `executor.py`. Each part's frame count
 is checked when it lands and the join is built from what came back. Only for

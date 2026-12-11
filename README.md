@@ -448,17 +448,28 @@ original sound.
 |---------|---------------|
 | `part_frames` | Most frames the workflow takes in one run. 0 (the default) runs the whole video at once. |
 | `part_step` | The workflow takes `part_frames`, or that less a multiple of this. A model that wants 1 + 8k frames with `part_frames` 361 uses 8. |
-| `part_overlap` | Frames that neighboring parts share. The join fades from one part to the next across them. 0 joins parts with a hard cut. |
+| `part_overlap` | Frames that neighboring parts share when a part has to end inside a shot. The join fades from one part to the next across them. 0 joins parts with a hard cut. |
 | `max_fps` | Videos faster than this are brought down to it before they are cut. 0 keeps the video's own rate. |
 
 Use it only for workflows whose output lines up frame for frame with the input,
 such as upscalers and restorers, and that have one video input with a part size
-and one **StimmaVideoOutput**. Each part is processed on its own, and a model
-renders each one a little differently, so give `part_overlap` a few frames
-(Kandinsky 6 Video Upscale uses 16) to fade across the joins. A workflow that
-carries a look or motion across the whole clip will still show them. A video
-that fits in one part runs once, exactly as before. If a part fails it is tried
-once more; a second failure fails the job.
+and one **StimmaVideoOutput**. A video that fits in one part runs once, exactly
+as before. If a part fails it is tried once more; a second failure fails the
+job.
+
+Each part is processed on its own, and a model renders each one a little
+differently, so where parts meet matters:
+
+- **A part is a shot.** Stimma finds the hard cuts in the video and ends each
+  part on one, so a part is a whole shot, or a few when they are short. The
+  picture changes completely at a cut, so a join there cannot be seen, and a
+  model renders a shot best when the shot is all it is given. A shot is rarely
+  a length the model takes; the part is filled out with its own last frames
+  played backwards, and those are never written to the result.
+- **A shot longer than one part is joined inside the shot.** Give
+  `part_overlap` a few frames (Kandinsky 6 Video Upscale uses 16) and the join
+  fades from one part to the next. A workflow that carries a look or motion
+  across the whole clip will still show these joins.
 
 ## Nodes
 

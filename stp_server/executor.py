@@ -524,11 +524,11 @@ async def _plan_video_parts(prompt: Dict[str, Any], workflow: "DiscoveredWorkflo
 
     try:
         import folder_paths  # ComfyUI runtime module
-        from stimma_video_parts import probe_source, timeline_fps, timeline_frames
+        from stimma_video_parts import find_cuts, timeline_cuts, timeline_fps, timeline_frames
         path = folder_paths.get_annotated_filepath(inputs["video"])
         if not os.path.isfile(path):
             raise FileNotFoundError(path)
-        source_frames, source_fps = await asyncio.to_thread(probe_source, path)
+        source_frames, source_fps, source_cuts = await asyncio.to_thread(find_cuts, path)
     except Exception as e:
         logger.warning("Could not measure the input video (%s); running the whole clip at once", e)
         return None
@@ -551,6 +551,8 @@ async def _plan_video_parts(prompt: Dict[str, Any], workflow: "DiscoveredWorkflo
         "part_frames": part_frames,
         "part_step": part_step,
         "part_overlap": part_overlap,
+        # Frames where a new shot begins: parts end on these when they can.
+        "cuts": timeline_cuts(source_cuts, source_frames, source_fps, target_fps, max_fps),
     }
 
 
@@ -572,17 +574,19 @@ async def _run_in_parts(
     not know the difference.
     """
     from stimma_video_parts import (
-        estimated_parts, join_parts, next_part, probe_output, restored_rate_scale,
+        join_parts, next_part, probe_output, restored_rate_scale, shortest_part,
     )
 
     total = plan["total"]
     part_frames = plan["part_frames"]
     part_step = plan["part_step"]
     overlap = plan["part_overlap"]
+    cuts = plan.get("cuts") or []
     fps = plan["fps"]
     logger.info(
-        "Running %s in parts: %d frames (%s) at %d fps, up to %d frames per part, %d shared between neighbors",
-        workflow.tool_info.get("slug"), total, _clock(total, fps), fps, part_frames, overlap,
+        "Running %s in parts: %d frames (%s) at %d fps with %d scene cuts, up to %d frames per part, "
+        "%d shared where a part ends inside a shot",
+        workflow.tool_info.get("slug"), total, _clock(total, fps), fps, len(cuts), part_frames, overlap,
     )
 
     parts_root = tempfile.mkdtemp(prefix="stimma_parts_")
@@ -602,15 +606,16 @@ async def _run_in_parts(
                 await instance.delete_history(queued_id)
             except Exception as e:
                 logger.warning(f"Could not delete history entry {queued_id}: {e}")
-    # A tool that keeps returning less than it was sent shrinks the parts; this
-    # bounds the run if it never settles.
-    budget = 4 * estimated_parts(total, part_frames, overlap) + 16
+    # A part can be as short as one shot, and a tool that keeps returning less
+    # than it was sent shrinks the parts further; this bounds the run if it
+    # never settles.
+    budget = 4 * (total // shortest_part(part_frames, part_step) + 1) + 16
     try:
         while True:
-            planned = next_part(position, total, part_frames, part_step, overlap)
+            planned = next_part(position, total, part_frames, part_step, overlap, cuts)
             if planned is None:
                 break
-            start, count, drop, blend = planned
+            start, count, drop, blend, pad = planned
             # Frames at the head of this part that are already covered.
             covered = drop + blend
             index = len(segments)
@@ -621,11 +626,14 @@ async def _run_in_parts(
 
             part_prompt = copy.deepcopy(prompt)
             part_prompt[plan["video_node"]]["inputs"]["_stimma_part"] = json.dumps({
-                "start": start, "count": count,
+                "start": start, "count": count, "pad": pad,
                 "source_frames": plan["source_frames"], "source_fps": plan["source_fps"],
             })
             part_dir = os.path.join(parts_root, f"{index:05d}")
             _inject_output_dir(part_prompt, workflow, part_dir, object_info)
+            if pad:
+                # The frames that only fill the part out are never encoded.
+                part_prompt[plan["output_node"]]["inputs"]["_stimma_keep_frames"] = count
             part_file = os.path.join(part_dir, plan["output_node"], "stimma_output_0000.mp4")
             progress = _PartProgress(context, position, count - covered, total, high)
             span = f"{_clock(position, fps)} to {_clock(start + count, fps)}"
