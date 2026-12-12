@@ -136,6 +136,47 @@ class TestStaleProbeKeepsJobVerdict(unittest.IsolatedAsyncioTestCase):
             await runner.cleanup()
 
 
+    async def test_failure_after_own_probe_but_before_poll_ends_keeps_worker_down(self):
+        from aiohttp import web
+
+        ports = [_free_port(), _free_port()]
+        comfy = Comfy([f"127.0.0.1:{p}" for p in ports])
+        a, b = comfy.instances
+        runners = []
+
+        def server(slow_queue):
+            async def system_stats(request):
+                return web.json_response({"devices": [], "system": {}})
+
+            async def queue(request):
+                if slow_queue:
+                    await asyncio.sleep(0.3)   # A's probe is done by now
+                    comfy.mark_unreachable(a)  # a job then fails on A
+                return web.json_response({"queue_running": [], "queue_pending": []})
+
+            app = web.Application()
+            app.router.add_get("/system_stats", system_stats)
+            app.router.add_get("/queue", queue)
+            return app
+
+        for port, slow in zip(ports, (False, True)):
+            runner = web.AppRunner(server(slow))
+            await runner.setup()
+            await web.TCPSite(runner, "127.0.0.1", port).start()
+            runners.append(runner)
+        monitor = InstanceMonitor(comfy)
+        try:
+            await monitor.poll_once()
+            self.assertFalse(a.healthy)
+            self.assertTrue(b.healthy)
+            self.assertEqual(comfy.capacity, 1)
+            self.assertEqual(monitor.summary()["down"], [a.addr])
+        finally:
+            await monitor.stop()
+            for runner in runners:
+                await runner.cleanup()
+
+
 class TestDownBannerAndNotices(unittest.IsolatedAsyncioTestCase):
     def test_banner_says_what_is_down_and_what_stimma_does(self):
         one = {"total": 2, "healthy": 1, "checking": [], "down": ["127.0.0.1:8189"]}

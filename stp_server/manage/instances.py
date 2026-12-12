@@ -57,6 +57,7 @@ class InstanceStatus:
     comfy_version: Optional[str] = None
     stimma_manage: bool = False  # peer plugin's manage API reachable
     poll_attempts: int = 0
+    probe_started: float = 0.0  # time.monotonic() when the last probe began
 
     def to_dict(self) -> dict:
         return {
@@ -263,6 +264,14 @@ class InstanceMonitor:
         for addr, st in self._statuses.items():
             inst = by_addr.get(addr)
             if inst is not None:
+                if st.healthy and inst.unreachable_at > st.probe_started:
+                    # A job found it unreachable after this probe began: the
+                    # probe is stale. The follow-up poll decides recovery.
+                    st.healthy = False
+                    st.error = "connection refused"
+                    st.running = []
+                    st.pending = 0
+                    changed = True
                 self._client.set_healthy(inst, st.healthy)
         if changed:
             for cb in list(self._listeners):
@@ -277,7 +286,7 @@ class InstanceMonitor:
     async def _poll(self, addr: str) -> bool:
         st = self._statuses[addr]
         was = (st.healthy, self.is_checking(st))
-        started = time.monotonic()
+        st.probe_started = time.monotonic()
         session = await self._get_session()
         try:
             async with session.get(f"http://{addr}/system_stats") as r:
@@ -307,11 +316,6 @@ class InstanceMonitor:
                 })
             st.running = running
             st.pending = len(q.get("queue_pending") or [])
-            inst = next((i for i in self._client.instances if i.addr == addr), None)
-            if inst is not None and inst.unreachable_at > started:
-                # A job found it unreachable while this probe was in flight:
-                # the probe is stale. The follow-up poll decides recovery.
-                raise RuntimeError("connection refused")
             st.healthy = True
             st.error = None
             st.last_seen = time.time()
