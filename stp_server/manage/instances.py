@@ -254,7 +254,6 @@ class InstanceMonitor:
     async def poll_once(self) -> bool:
         """Poll all instances. Returns True when any health flag flipped."""
         changed = False
-        started = time.monotonic()
         results = await asyncio.gather(*[self._poll(addr) for addr in self._statuses], return_exceptions=True)
         for addr, res in zip(list(self._statuses), results):
             if res is True:
@@ -264,10 +263,6 @@ class InstanceMonitor:
         for addr, st in self._statuses.items():
             inst = by_addr.get(addr)
             if inst is not None:
-                # A job found it unreachable after this probe began: the probe
-                # is stale, so leave it down until the next poll confirms.
-                if st.healthy and inst.unreachable_at > started:
-                    continue
                 self._client.set_healthy(inst, st.healthy)
         if changed:
             for cb in list(self._listeners):
@@ -282,6 +277,7 @@ class InstanceMonitor:
     async def _poll(self, addr: str) -> bool:
         st = self._statuses[addr]
         was = (st.healthy, self.is_checking(st))
+        started = time.monotonic()
         session = await self._get_session()
         try:
             async with session.get(f"http://{addr}/system_stats") as r:
@@ -311,6 +307,11 @@ class InstanceMonitor:
                 })
             st.running = running
             st.pending = len(q.get("queue_pending") or [])
+            inst = next((i for i in self._client.instances if i.addr == addr), None)
+            if inst is not None and inst.unreachable_at > started:
+                # A job found it unreachable while this probe was in flight:
+                # the probe is stale. The follow-up poll decides recovery.
+                raise RuntimeError("connection refused")
             st.healthy = True
             st.error = None
             st.last_seen = time.time()

@@ -100,27 +100,40 @@ class TestUnreachableAddressForms(unittest.IsolatedAsyncioTestCase):
 
 class TestStaleProbeKeepsJobVerdict(unittest.IsolatedAsyncioTestCase):
     async def test_probe_started_before_a_job_failure_does_not_revive_the_worker(self):
-        comfy = Comfy(["127.0.0.1:8188"])
+        from aiohttp import web
+
+        port = _free_port()
+        comfy = Comfy([f"127.0.0.1:{port}"])
         inst = comfy.instances[0]
+        fail_mid_probe = True
+
+        async def system_stats(request):
+            return web.json_response({"devices": [], "system": {}})
+
+        async def queue(request):
+            if fail_mid_probe:
+                comfy.mark_unreachable(inst)  # a job fails while this probe is in flight
+            return web.json_response({"queue_running": [], "queue_pending": []})
+
+        app = web.Application()
+        app.router.add_get("/system_stats", system_stats)
+        app.router.add_get("/queue", queue)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", port).start()
         monitor = InstanceMonitor(comfy)
-        status = monitor._statuses[inst.addr]
+        try:
+            await monitor.poll_once()
+            self.assertFalse(inst.healthy)
+            self.assertEqual(monitor.summary()["healthy"], 0)
 
-        async def slow_ok_probe(addr):
-            comfy.mark_unreachable(inst)  # a job fails while this probe is in flight
-            status.healthy = True
-            return False
-
-        monitor._poll = slow_ok_probe
-        await monitor.poll_once()
-        self.assertFalse(inst.healthy)
-
-        async def fresh_ok_probe(addr):
-            status.healthy = True
-            return False
-
-        monitor._poll = fresh_ok_probe
-        await monitor.poll_once()
-        self.assertTrue(inst.healthy)
+            fail_mid_probe = False
+            await monitor.poll_once()
+            self.assertTrue(inst.healthy)
+            self.assertEqual(monitor.summary()["healthy"], 1)
+        finally:
+            await monitor.stop()
+            await runner.cleanup()
 
 
 class TestDownBannerAndNotices(unittest.IsolatedAsyncioTestCase):
