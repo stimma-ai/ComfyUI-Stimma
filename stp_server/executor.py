@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional, TYPE_CHECKING
 
+from .comfy_client import is_unreachable_error
+
 if TYPE_CHECKING:
     from stimma_tools_protocol.provider import ExecutionContext
     from .discovery import DiscoveredWorkflow
@@ -227,141 +229,163 @@ async def execute_workflow(
     uploaded_files: List[str] = []
     context._stimma_uploaded_files = uploaded_files
 
+    comfy = provider.comfy_client
+    base_prompt = prompt
+    attempts_left = max(1, len(comfy.instances))
     try:
-        # Acquire a ComfyUI instance for the full job lifecycle. The worker
-        # holds the instance until output capture completes, so the next job
-        # only lands here once the GPU is actually idle.
-        async with provider.comfy_client.acquire() as instance:
-            logger.info(f"Acquired ComfyUI instance {instance.addr} for job")
-
-            # Step 3: Inject media/prompt/seed/resolution values (uploads go to the acquired instance)
-            unprovided = await _inject_fields(
-                prompt, workflow, parameters, context, instance
-            )
-
-            # Step 3.5: Strip unprovided optional input chains
-            # When optional inputs (e.g. reference image for i2i) aren't provided,
-            # remove them and cascade through required dependents so the downstream
-            # nodes that expect those inputs are also removed, while nodes with
-            # optional references to them survive.
-            if unprovided:
-                _strip_unprovided_input_chains(prompt, unprovided, object_info)
-
-            # Step 4: Inject parameter values
-            _inject_params(prompt, workflow, parameters)
-
-            # Step 4.5: Resolve Stimma node link references to literal values.
-            # Stimma nodes are unknown to ComfyUI and will be stripped — this
-            # prevents dependent ComfyUI nodes from being stripped too, and
-            # fixes STRING→COMBO type mismatches (e.g. sampler_name, scheduler).
-            from .discovery import _resolve_stimma_links
-            _resolve_stimma_links(prompt)
-
-            # Step 5: Inject checkpoints
-            if workflow.checkpoint_nodes:
-                _inject_checkpoints(prompt, workflow, parameters, provider)
-
-            # Step 5.5: Inject LoRAs
-            if workflow.lora_nodes:
-                _inject_loras(prompt, workflow, parameters, provider)
-
-            # Step 5.6: Strip plain save-sink nodes (SaveImage/SaveVideo etc.).
-            # They exist for in-editor use; on STP jobs they would leave a copy
-            # of every generation in ComfyUI's output directory. Stimma output
-            # nodes capture the real result, so only strip when those exist —
-            # workflows without them rely on history capture from these sinks.
-            if workflow.output_nodes:
-                sink_ids = [nid for nid, nd in prompt.items()
-                            if nd.get("class_type") in _SINK_SAVE_TYPES]
-                for nid in sink_ids:
-                    logger.info(
-                        f"Stripping save-sink node '{prompt[nid].get('class_type')}' (#{nid}) — "
-                        "no residue in ComfyUI output dir"
-                    )
-                    del prompt[nid]
-
-            # Step 6: Inject output directory
-            _inject_output_dir(prompt, workflow, output_dir, provider.object_info)
-            _hydrate_missing_widget_defaults(prompt, object_info)
-            if workflow.output_nodes:
-                logger.info(f"Injected output dir into {len(workflow.output_nodes)} output nodes")
-            else:
-                logger.warning("No Stimma output nodes — will fall back to history capture")
-
-            # Step 7: Queue and monitor (see _queue_and_monitor).
-            await context.report_progress(0.1)
-
-            node_types = {nd.get("class_type") for nd in prompt.values()}
-            logger.info(f"Prompt has {len(prompt)} nodes, class_types: {sorted(node_types)}")
-
-            prompt_id = None
-            prompt_ids: List[str] = []
+        while True:
+            prompt = copy.deepcopy(base_prompt)
+            attempts_left -= 1
+            leased = None
             try:
-                # Step 7.5: A video input that sets a part size is worked
-                # through in parts: the same workflow once per part, joined
-                # into one result.
-                parts = await _plan_video_parts(prompt, workflow)
-                gen_start = time.time()
-                if parts is not None:
-                    # Leaves prompt_ids empty: each part's history entry is
-                    # dropped as it lands, and capture reads the joined file.
-                    await _run_in_parts(
-                        parts, prompt, workflow, context, instance, output_dir,
-                        provider.object_info,
+                # Acquire a ComfyUI instance for the full job lifecycle. The worker
+                # holds the instance until output capture completes, so the next job
+                # only lands here once the GPU is actually idle.
+                async with comfy.acquire() as instance:
+                    leased = instance
+                    logger.info(f"Acquired ComfyUI instance {instance.addr} for job")
+
+                    # Step 3: Inject media/prompt/seed/resolution values (uploads go to the acquired instance)
+                    unprovided = await _inject_fields(
+                        prompt, workflow, parameters, context, instance
                     )
-                else:
-                    await _queue_and_monitor(instance, prompt, context, workflow, prompt_ids)
-                t_gen = time.time() - gen_start
-                prompt_id = prompt_ids[-1] if prompt_ids else None
 
-                await context.report_progress(0.9)
+                    # Step 3.5: Strip unprovided optional input chains
+                    # When optional inputs (e.g. reference image for i2i) aren't provided,
+                    # remove them and cascade through required dependents so the downstream
+                    # nodes that expect those inputs are also removed, while nodes with
+                    # optional references to them survive.
+                    if unprovided:
+                        _strip_unprovided_input_chains(prompt, unprovided, object_info)
 
-                # Step 9: Capture output
-                t_cap0 = time.time()
-                expected_output_node_ids = [
-                    nid for nid, nd in prompt.items()
-                    if nd.get("class_type") in {"StimmaImageOutput", "StimmaVideoOutput", "StimmaAudioOutput"}
-                ]
-                receipt.parent.mkdir(parents=True, exist_ok=True)
-                pending_receipt = receipt.with_suffix(".tmp")
-                pending_receipt.write_text(json.dumps({"output_dir": output_dir, "prompt_id": prompt_id,
-                                                       "generation_time": time.time() - start_time}))
-                os.replace(pending_receipt, receipt)
-                result = await _capture_output(
-                    output_dir,
-                    prompt,
-                    context,
-                    instance,
-                    prompt_id,
-                    expected_output_node_ids=expected_output_node_ids,
-                )
-                receipt.unlink(missing_ok=True)
-                t_cap = time.time() - t_cap0
-            finally:
-                # Privacy: drop the job's ComfyUI history entries (they hold the
-                # full prompt, including user text). Runs after capture — the
-                # history-fallback capture path and error reporters have already
-                # read what they need by now.
-                for queued_id in prompt_ids:
+                    # Step 4: Inject parameter values
+                    _inject_params(prompt, workflow, parameters)
+
+                    # Step 4.5: Resolve Stimma node link references to literal values.
+                    # Stimma nodes are unknown to ComfyUI and will be stripped — this
+                    # prevents dependent ComfyUI nodes from being stripped too, and
+                    # fixes STRING→COMBO type mismatches (e.g. sampler_name, scheduler).
+                    from .discovery import _resolve_stimma_links
+                    _resolve_stimma_links(prompt)
+
+                    # Step 5: Inject checkpoints
+                    if workflow.checkpoint_nodes:
+                        _inject_checkpoints(prompt, workflow, parameters, provider)
+
+                    # Step 5.5: Inject LoRAs
+                    if workflow.lora_nodes:
+                        _inject_loras(prompt, workflow, parameters, provider)
+
+                    # Step 5.6: Strip plain save-sink nodes (SaveImage/SaveVideo etc.).
+                    # They exist for in-editor use; on STP jobs they would leave a copy
+                    # of every generation in ComfyUI's output directory. Stimma output
+                    # nodes capture the real result, so only strip when those exist —
+                    # workflows without them rely on history capture from these sinks.
+                    if workflow.output_nodes:
+                        sink_ids = [nid for nid, nd in prompt.items()
+                                    if nd.get("class_type") in _SINK_SAVE_TYPES]
+                        for nid in sink_ids:
+                            logger.info(
+                                f"Stripping save-sink node '{prompt[nid].get('class_type')}' (#{nid}) — "
+                                "no residue in ComfyUI output dir"
+                            )
+                            del prompt[nid]
+
+                    # Step 6: Inject output directory
+                    _inject_output_dir(prompt, workflow, output_dir, provider.object_info)
+                    _hydrate_missing_widget_defaults(prompt, object_info)
+                    if workflow.output_nodes:
+                        logger.info(f"Injected output dir into {len(workflow.output_nodes)} output nodes")
+                    else:
+                        logger.warning("No Stimma output nodes — will fall back to history capture")
+
+                    # Step 7: Queue and monitor (see _queue_and_monitor).
+                    await context.report_progress(0.1)
+
+                    node_types = {nd.get("class_type") for nd in prompt.values()}
+                    logger.info(f"Prompt has {len(prompt)} nodes, class_types: {sorted(node_types)}")
+
+                    prompt_id = None
+                    prompt_ids: List[str] = []
                     try:
-                        await instance.delete_history(queued_id)
-                        logger.debug(f"Deleted ComfyUI history entry {queued_id}")
-                    except Exception as e:
-                        logger.warning(f"Could not delete history entry {queued_id}: {e}")
+                        # Step 7.5: A video input that sets a part size is worked
+                        # through in parts: the same workflow once per part, joined
+                        # into one result.
+                        parts = await _plan_video_parts(prompt, workflow)
+                        gen_start = time.time()
+                        if parts is not None:
+                            # Leaves prompt_ids empty: each part's history entry is
+                            # dropped as it lands, and capture reads the joined file.
+                            await _run_in_parts(
+                                parts, prompt, workflow, context, instance, output_dir,
+                                provider.object_info,
+                            )
+                        else:
+                            await _queue_and_monitor(instance, prompt, context, workflow, prompt_ids)
+                        t_gen = time.time() - gen_start
+                        prompt_id = prompt_ids[-1] if prompt_ids else None
 
-            await context.report_progress(1.0)
+                        await context.report_progress(0.9)
 
-            generation_time = time.time() - start_time
-            # gen = ComfyUI queue->complete; cap = output read+upload; the rest
-            # (inject/queue/ws) is provider overhead and should be ~0.
-            overhead = generation_time - t_gen - t_cap
-            logger.info(
-                f"Workflow {workflow.tool_info['slug']} completed in {generation_time:.2f}s "
-                f"(gen {t_gen:.2f}s, capture {t_cap:.2f}s, overhead {overhead:.2f}s)"
-            )
+                        # Step 9: Capture output
+                        t_cap0 = time.time()
+                        expected_output_node_ids = [
+                            nid for nid, nd in prompt.items()
+                            if nd.get("class_type") in {"StimmaImageOutput", "StimmaVideoOutput", "StimmaAudioOutput"}
+                        ]
+                        receipt.parent.mkdir(parents=True, exist_ok=True)
+                        pending_receipt = receipt.with_suffix(".tmp")
+                        pending_receipt.write_text(json.dumps({"output_dir": output_dir, "prompt_id": prompt_id,
+                                                               "generation_time": time.time() - start_time}))
+                        os.replace(pending_receipt, receipt)
+                        result = await _capture_output(
+                            output_dir,
+                            prompt,
+                            context,
+                            instance,
+                            prompt_id,
+                            expected_output_node_ids=expected_output_node_ids,
+                        )
+                        receipt.unlink(missing_ok=True)
+                        t_cap = time.time() - t_cap0
+                    finally:
+                        # Privacy: drop the job's ComfyUI history entries (they hold the
+                        # full prompt, including user text). Runs after capture — the
+                        # history-fallback capture path and error reporters have already
+                        # read what they need by now.
+                        for queued_id in prompt_ids:
+                            try:
+                                await instance.delete_history(queued_id)
+                                logger.debug(f"Deleted ComfyUI history entry {queued_id}")
+                            except Exception as e:
+                                logger.warning(f"Could not delete history entry {queued_id}: {e}")
 
-            result["generation_time"] = generation_time
-            return result
+                    await context.report_progress(1.0)
+
+                    generation_time = time.time() - start_time
+                    # gen = ComfyUI queue->complete; cap = output read+upload; the rest
+                    # (inject/queue/ws) is provider overhead and should be ~0.
+                    overhead = generation_time - t_gen - t_cap
+                    logger.info(
+                        f"Workflow {workflow.tool_info['slug']} completed in {generation_time:.2f}s "
+                        f"(gen {t_gen:.2f}s, capture {t_cap:.2f}s, overhead {overhead:.2f}s)"
+                    )
+
+                    result["generation_time"] = generation_time
+                    return result
+
+            except Exception as e:
+                # The instance could not be reached at all (it went down since
+                # the monitor last looked): route around it and run the job on
+                # a healthy one instead of failing.
+                if leased is None or not is_unreachable_error(e, leased.addr):
+                    raise
+                comfy.mark_unreachable(leased)
+                if attempts_left <= 0:
+                    raise RuntimeError(
+                        f"ComfyUI instance {leased.addr} is unreachable and no other instance could take the job"
+                    ) from e
+                logger.warning(f"ComfyUI instance {leased.addr} unreachable; retrying job on another instance")
 
     finally:
         # Failed mandatory capture is retryable without re-running the graph.

@@ -6,10 +6,12 @@ import logging
 import os
 import asyncio
 import tempfile
+import time
 from contextlib import asynccontextmanager
 from typing import List, Dict, Any, Optional, AsyncIterator
 
 import aiohttp
+from yarl import URL
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,8 @@ class SingleComfy:
         # Liveness, maintained by the manager's instance monitor. Unhealthy
         # instances are skipped by Comfy.acquire() while a healthy one exists.
         self.healthy: bool = True
+        # When a job last found this instance unreachable (time.monotonic()).
+        self.unreachable_at: float = 0.0
 
     async def _get_session(self) -> aiohttp.ClientSession:
         """Get (or lazily create) a keep-alive HTTP session for this instance.
@@ -304,6 +308,29 @@ class SingleComfy:
         return ws
 
 
+def _host_port(addr: str):
+    """(host, port) the way aiohttp reports a connection to `addr`."""
+    url = URL(f"http://{addr}")
+    return url.raw_host, url.port
+
+
+def is_unreachable_error(exc: BaseException, addr: str) -> bool:
+    """True when `exc` says the ComfyUI instance at `addr` can't be reached.
+
+    Only a failed connection to that instance counts (refused, no route): the
+    request never reached ComfyUI, so the job can run on another instance.
+    Failures talking to anything else (e.g. Stimma's asset endpoint) don't.
+    """
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc, aiohttp.ClientConnectorError):
+            if (exc.host, exc.port) == _host_port(addr):
+                return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 class Comfy:
     """Multi-instance ComfyUI client.
 
@@ -312,41 +339,95 @@ class Comfy:
     capture). The instance is returned to the pool when the context exits,
     so the next job in line picks a *truly* idle GPU instead of dispatching
     based on POST latency.
+
+    Instances marked down (by the instance monitor, or by a job that could
+    not connect) get no work while any instance is healthy: jobs wait for a
+    healthy one instead. Only when every instance is down does a job go to a
+    down instance, so it fails with a clear error instead of hanging.
     """
 
     def __init__(self, addresses):
         self.addresses = parse_addresses(addresses)
         self.instances = [SingleComfy(addr) for addr in self.addresses]
-        self._available: asyncio.Queue = asyncio.Queue()
-        for inst in self.instances:
-            self._available.put_nowait(inst)
+        self._idle: List[SingleComfy] = list(self.instances)
+        self._changed = asyncio.Event()
+        # Called (no args) when a job finds an instance unreachable, so the
+        # monitor can confirm and report it right away.
+        self.on_unreachable = None
+        # Called (no args) whenever an instance is leased or returned.
+        self.on_lease_change = None
         logger.info(
             f"ComfyUI client initialized with {len(self.instances)} instance(s): {self.addresses}"
         )
+
+    @property
+    def healthy_count(self) -> int:
+        return sum(1 for i in self.instances if i.healthy)
+
+    @property
+    def in_use(self) -> int:
+        return len(self.instances) - len(self._idle)
+
+    @property
+    def capacity(self) -> int:
+        """Jobs that can run at once right now: the healthy instances."""
+        return self.healthy_count
+
+    def set_healthy(self, instance: SingleComfy, healthy: bool) -> None:
+        if instance.healthy != healthy:
+            instance.healthy = healthy
+            self._changed.set()
+
+    def mark_unreachable(self, instance: SingleComfy) -> None:
+        """A job could not connect to `instance`: route around it now."""
+        logger.warning(f"ComfyUI instance {instance.addr} is unreachable; routing jobs elsewhere")
+        instance.unreachable_at = time.monotonic()
+        self.set_healthy(instance, False)
+        if self.on_unreachable is not None:
+            try:
+                self.on_unreachable()
+            except Exception:
+                logger.debug("on_unreachable callback failed", exc_info=True)
+
+    def _pick(self) -> Optional[SingleComfy]:
+        for inst in self._idle:
+            if inst.healthy:
+                return inst
+        if self._idle and not any(i.healthy for i in self.instances):
+            return self._idle[0]
+        return None
 
     @asynccontextmanager
     async def acquire(self) -> AsyncIterator[SingleComfy]:
         """Acquire an instance for the full duration of a job.
 
-        Blocks until an instance is free. Routes uploads, queueing, and
+        Blocks until a healthy instance is free. Routes uploads, queueing, and
         monitoring to the same instance, and prevents a second job from
         landing on this instance until the current one finishes.
         """
         if not self.instances:
             raise RuntimeError("No ComfyUI instances configured")
-        instance = await self._available.get()
-        # Prefer a healthy instance: if this one is marked down and some
-        # other instance is healthy, rotate. Bounded so an all-down pool still
-        # hands out an instance (the job then fails loudly instead of hanging).
-        tried = 0
-        while not instance.healthy and any(i.healthy for i in self.instances) and tried < len(self.instances):
-            self._available.put_nowait(instance)
-            tried += 1
-            instance = await self._available.get()
+        while True:
+            instance = self._pick()
+            if instance is not None:
+                break
+            self._changed.clear()
+            await self._changed.wait()
+        self._idle.remove(instance)
+        self._lease_changed()
         try:
             yield instance
         finally:
-            self._available.put_nowait(instance)
+            self._idle.append(instance)
+            self._changed.set()
+            self._lease_changed()
+
+    def _lease_changed(self) -> None:
+        if self.on_lease_change is not None:
+            try:
+                self.on_lease_change()
+            except Exception:
+                logger.debug("on_lease_change callback failed", exc_info=True)
 
     async def get_object_info(self) -> Dict[str, Any]:
         """Get object info (samplers/schedulers/models). Uses the first instance.

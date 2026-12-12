@@ -65,6 +65,20 @@ def _running_jobs_view(statuses, live_jobs: dict) -> tuple:
     return running, pending
 
 
+def _jobs(n: int) -> str:
+    return f"{n} job" if n == 1 else f"{n} jobs"
+
+
+def instances_down_summary(s: dict) -> str:
+    """Plain-words banner for a partly down pool, e.g. from summary()."""
+    down, total, healthy = s["down"], s["total"], s["healthy"]
+    if len(down) == 1:
+        what = f"ComfyUI instance {down[0]} is down"
+    else:
+        what = f"{len(down)} of {total} ComfyUI instances are down"
+    return f"{what}, so Stimma is running {_jobs(healthy)} at a time instead of {total}"
+
+
 class Manager:
     def __init__(self, provider, config):
         self.provider = provider
@@ -82,6 +96,9 @@ class Manager:
         self._session: Optional[aiohttp.ClientSession] = None
         self.ops.on_change(self._on_op_change)
         self.instances.on_change(self._on_instances_change)
+        # Instances confirmed down, so recovery can be announced.
+        self._down_addrs: set = set()
+        provider.comfy_client.on_unreachable = self.instances.poll_soon
 
     # ------------------------------------------------------------------ lifecycle
     def start(self):
@@ -151,7 +168,28 @@ class Manager:
     async def _on_instances_change(self):
         s = self.instances.summary()
         self.log(f"instances: {s['healthy']}/{s['total']} healthy" + (f", down: {', '.join(s['down'])}" if s['down'] else ""))
+        down = set(s["down"])
+        went_down = sorted(down - self._down_addrs)
+        came_back = sorted(a for a in self._down_addrs - down if a not in s["checking"])
+        self._down_addrs = down
         await self.provider.push_state()
+        await self.provider.push_queue_status()
+        total, healthy = s["total"], s["healthy"]
+        for addr in went_down:
+            await self.provider.notify(
+                id=f"instance-down:{addr}", level="warning",
+                title=f"ComfyUI instance {addr} is down",
+                body=(f"Stimma is running {_jobs(healthy)} at a time instead of {total} until it's back."
+                      if healthy else "Stimma can't run jobs until an instance is back."),
+                action="manage", anchor="overview",
+            )
+        for addr in came_back:
+            await self.provider.notify(
+                id=f"instance-up:{addr}", level="info",
+                title=f"ComfyUI instance {addr} is back",
+                body=f"Stimma is running {_jobs(healthy)} at a time{' again' if healthy == total else ''}.",
+                action="manage", anchor="overview",
+            )
 
     def _on_op_change(self, op: Operation):
         previous_state = self._op_states.get(op.id)
@@ -186,8 +224,7 @@ class Manager:
         if s["down"] and s["healthy"] == 0 and not s["checking"]:
             return "error", "No ComfyUI instance is reachable"
         if s["down"]:
-            n = len(s["down"])
-            return "warning", f"{n} of {s['total']} instances unreachable"
+            return "warning", instances_down_summary(s)
         if self._restart_needed:
             if "comfyui-manager" in self._restart_needed:
                 return "warning", "Restart ComfyUI to enable automatic custom-node setup"

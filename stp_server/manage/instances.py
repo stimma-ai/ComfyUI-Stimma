@@ -57,6 +57,7 @@ class InstanceStatus:
     comfy_version: Optional[str] = None
     stimma_manage: bool = False  # peer plugin's manage API reachable
     poll_attempts: int = 0
+    probe_started: float = 0.0  # time.monotonic() when the last probe began
 
     def to_dict(self) -> dict:
         return {
@@ -187,6 +188,7 @@ class InstanceMonitor:
         self._our_prompt_ids_fn = our_prompt_ids_fn or (lambda: {})
         self._gpus: List[Dict[str, Any]] = []
         self._gpus_at = 0.0
+        self._wake = asyncio.Event()
 
     # -- lifecycle --
     def start(self):
@@ -205,6 +207,10 @@ class InstanceMonitor:
 
     def on_change(self, cb):
         self._listeners.append(cb)
+
+    def poll_soon(self):
+        """Something looks wrong (a job could not connect): poll right away."""
+        self._wake.set()
 
     def touch(self):
         """A UI is watching — poll faster for a while."""
@@ -258,7 +264,15 @@ class InstanceMonitor:
         for addr, st in self._statuses.items():
             inst = by_addr.get(addr)
             if inst is not None:
-                inst.healthy = st.healthy
+                if st.healthy and inst.unreachable_at > st.probe_started:
+                    # A job found it unreachable after this probe began: the
+                    # probe is stale. The follow-up poll decides recovery.
+                    st.healthy = False
+                    st.error = "connection refused"
+                    st.running = []
+                    st.pending = 0
+                    changed = True
+                self._client.set_healthy(inst, st.healthy)
         if changed:
             for cb in list(self._listeners):
                 try:
@@ -272,6 +286,7 @@ class InstanceMonitor:
     async def _poll(self, addr: str) -> bool:
         st = self._statuses[addr]
         was = (st.healthy, self.is_checking(st))
+        st.probe_started = time.monotonic()
         session = await self._get_session()
         try:
             async with session.get(f"http://{addr}/system_stats") as r:
@@ -322,7 +337,12 @@ class InstanceMonitor:
         while True:
             active = (time.time() - self._last_interest) < 30
             checking = any(self.is_checking(s) for s in self.statuses)
-            await asyncio.sleep(1.0 if checking else (self._interval_active if active else self._interval_idle))
+            interval = 1.0 if checking else (self._interval_active if active else self._interval_idle)
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=interval)
+            except asyncio.TimeoutError:
+                pass
+            self._wake.clear()
             try:
                 await self.poll_once()
             except asyncio.CancelledError:
