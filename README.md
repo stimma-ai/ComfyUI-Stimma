@@ -286,7 +286,13 @@ manager a token before downloading. The VAE is shared with FLUX.2.
 `Ideogram 4.6` (`ideogram-4.6`) is one generation/editing tool built on the
 open-weights Ideogram 4.6 Dev checkpoint. With no images it generates at
 width/height (default 1024 × 1024, up to 8192 px a side and 16 MP). With 1–10
-images it edits the first image using the others as references.
+images it edits the first image using the others as references by default.
+
+For a new composition, enable **References Only** (`references_only`). Supply
+the actual images in order and describe the whole shot, identifying each
+reference by number. All ten slots are available. The selected width and height
+set the canvas and no pixels are restored from any reference. Stimma selects
+this mode automatically when Elements supply all the images.
 
 Ideogram 4.6 reads structured prompts. Generations take a JSON caption
 (`high_level_description`, `style_description`,

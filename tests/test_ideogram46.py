@@ -78,6 +78,11 @@ class SnapbackTests(unittest.TestCase):
         out = node.execute(edited, False, edit_at_resolution=True, reference=self.reference)[0]
         self.assertIs(out, edited)
 
+    def test_references_only_skips_restoration_even_at_the_same_size(self):
+        shot = torch.zeros_like(self.reference)
+        node = module.StimmaIdeogram46Snapback()
+        self.assertIs(node.execute(shot, reference=self.reference, references_only=True)[0], shot)
+
     def test_references_cropped_to_six_to_one_pass_through(self):
         banner = torch.rand(1, 256, 2048, 3)
         edited = torch.rand(1, 256, 1536, 3)
@@ -138,6 +143,14 @@ class WorkflowTests(unittest.TestCase):
         toggle = next(n for n in self.by_type("StimmaBoolParam") if n["widgets_values"][0] == "edit_at_resolution")
         self.assertIn((toggle["id"], 0, snap["id"], slot["edit_at_resolution"]), edges(self.workflow))
         self.assertIn((snap["id"], 0, out["id"], 0), edges(self.workflow))
+
+    def test_references_only_controls_canvas_and_snapback(self):
+        toggle = next(n for n in self.by_type("StimmaBoolParam") if n["widgets_values"][0] == "references_only")
+        self.assertIs(toggle["widgets_values"][1], False)
+        for kind in ("StimmaIdeogram46References", "StimmaIdeogram46Snapback"):
+            node = self.by_type(kind)[0]
+            slot = next(i for i, port in enumerate(node["inputs"]) if port["name"] == "references_only")
+            self.assertIn((toggle["id"], 0, node["id"], slot), edges(self.workflow))
 
     def test_links_agree_with_sockets(self):
         for lid, src, slot, dst, inp, _ in self.workflow["links"]:

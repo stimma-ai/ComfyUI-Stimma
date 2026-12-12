@@ -1,8 +1,8 @@
 {
   "id": "6f0c2f7e-3b1d-4c8a-9e46-1de0a4c6b460",
   "revision": 0,
-  "last_node_id": 65,
-  "last_link_id": 47,
+  "last_node_id": 66,
+  "last_link_id": 49,
   "nodes": [
     {
       "id": 1,
@@ -96,10 +96,10 @@
         "Ideogram 4.6",
         "text-to-image,image-to-image",
         "Open Weights",
-        "Generate images, or edit one by describing the change, with Ideogram 4.6. Strong on lettering and layout, and its edits leave the rest of the picture alone.",
+        "Generate a new image from text or references, or edit an existing image. Use References Only for a new composition with familiar characters and places.",
         "ideogram",
         "ideogram-v4.6",
-        "Omit input_images to generate; width and height set the canvas. With input_images, the first is the image being edited and the result keeps its size and framing (set edit_at_resolution to render the edit at width x height instead, for a new framing or aspect ratio); further images are references, called image 1, image 2 and so on in the prompt. To generate, describe the whole picture. To edit, describe only the change and anything that must stay; one change per edit works best, and edits chain by feeding the result back in. Put text to render in double quotes, exactly as it should read. Ideogram 4.6 follows a structured JSON caption most closely: a caption with high_level_description, style_description and compositional_deconstruction to generate, or an instruction caption ({\"instruction_caption\": {...}}) to edit. Plain language works too. Use Stimma's Enhance Prompt to turn a short request into a caption; this workflow sends the prompt as written."
+        "For a new scene with input_images, set references_only=true and choose width and height. Supply only the actual references (up to 10). Describe the whole shot, camera distance and what each image contributes by number, starting at image 1. Use a place for its landmarks and materials while allowing a new viewpoint. Never add a blank image. Without input_images, describe the whole picture at width and height. For an edit, leave references_only off and put the edit target first, followed by any references. The edit keeps image 1’s size unless edit_at_resolution is on. To edit, describe only the change and anything that must stay; one change per edit works best, and edits chain by feeding the result back in. Put text to render in double quotes, exactly as it should read. Ideogram 4.6 follows a structured JSON caption most closely: a caption with high_level_description, style_description and compositional_deconstruction without images, or an instruction caption ({\"instruction_caption\": {...}}) with input images. Plain language works too. Use Stimma's Enhance Prompt to turn a short request into a caption; this workflow sends the prompt as written."
       ]
     },
     {
@@ -1911,7 +1911,7 @@
         "image_picker",
         1,
         true,
-        "The image to edit (image 1); the result keeps its size and framing."
+        "Image 1. Turn on References Only for a new scene, or leave it off to edit this image."
       ],
       "title": "Image 1 (optional edit target)"
     },
@@ -2015,7 +2015,7 @@
         "image_picker",
         2,
         true,
-        "References for the edit from here on, called image 2, image 3 and so on in the prompt."
+        "Additional references, called image 2, image 3 and so on in the prompt."
       ],
       "title": "Image 2 (optional reference)"
     },
@@ -3299,6 +3299,15 @@
           "type": "IMAGE",
           "link": 19,
           "shape": 7
+        },
+        {
+          "name": "references_only",
+          "type": "BOOLEAN",
+          "link": 48,
+          "widget": {
+            "name": "references_only"
+          },
+          "shape": 7
         }
       ],
       "outputs": [
@@ -3341,6 +3350,7 @@
       "widgets_values": [
         1024,
         1024,
+        false,
         false
       ]
     },
@@ -3504,6 +3514,15 @@
           "type": "IMAGE",
           "link": 46,
           "shape": 7
+        },
+        {
+          "name": "references_only",
+          "type": "BOOLEAN",
+          "link": 49,
+          "widget": {
+            "name": "references_only"
+          },
+          "shape": 7
         }
       ],
       "outputs": [
@@ -3525,6 +3544,7 @@
         8.0,
         60.0,
         true,
+        false,
         false
       ]
     },
@@ -3713,6 +3733,75 @@
         "Node name for S&R": "SamplerCustomAdvanced"
       },
       "widgets_values": []
+    },
+    {
+      "id": 66,
+      "type": "StimmaBoolParam",
+      "pos": [
+        800,
+        3200
+      ],
+      "size": [
+        360,
+        200
+      ],
+      "flags": {},
+      "order": 42,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "name",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "name"
+          }
+        },
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "value"
+          }
+        },
+        {
+          "name": "ui_order",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "ui_order"
+          }
+        },
+        {
+          "name": "ui_description",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "ui_description"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "BOOLEAN",
+          "links": [
+            48,
+            49
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaBoolParam"
+      },
+      "widgets_values": [
+        "references_only",
+        false,
+        11,
+        "Compose a new shot at the selected size using all images as references. No image is edited. Automatic with Elements alone."
+      ]
     }
   ],
   "links": [
@@ -4091,6 +4180,22 @@
       8,
       0,
       "IMAGE"
+    ],
+    [
+      48,
+      66,
+      0,
+      50,
+      15,
+      "BOOLEAN"
+    ],
+    [
+      49,
+      66,
+      0,
+      61,
+      8,
+      "BOOLEAN"
     ]
   ],
   "groups": [],
