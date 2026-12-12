@@ -144,9 +144,11 @@
   "output": [
    "IMAGE",
    "INT",
-   "AUDIO"
+   "AUDIO",
+   "STIMMA_FRAME_RATE"
   ],
   "output_is_list": [
+   false,
    false,
    false,
    false
@@ -154,7 +156,8 @@
   "output_name": [
    "frames",
    "fps",
-   "audio"
+   "audio",
+   "frame_rate"
   ],
   "name": "StimmaVideoParam",
   "display_name": "Stimma Video",
@@ -700,6 +703,9 @@
     ],
     "sidecars": [
      "STIMMA_SIDECARS"
+    ],
+    "frame_rate": [
+     "STIMMA_FRAME_RATE"
     ]
    }
   },
@@ -714,7 +720,8 @@
     "generate_audio",
     "_stimma_output_dir",
     "remove_audio",
-    "sidecars"
+    "sidecars",
+    "frame_rate"
    ]
   },
   "is_input_list": false,

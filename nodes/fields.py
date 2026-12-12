@@ -382,8 +382,8 @@ class StimmaVideoParam:
             },
         }
 
-    RETURN_TYPES = ("IMAGE", "INT", "AUDIO")
-    RETURN_NAMES = ("frames", "fps", "audio")
+    RETURN_TYPES = ("IMAGE", "INT", "AUDIO", "STIMMA_FRAME_RATE")
+    RETURN_NAMES = ("frames", "fps", "audio", "frame_rate")
     FUNCTION = "execute"
     CATEGORY = "Stimma/Params"
 
@@ -403,11 +403,16 @@ class StimmaVideoParam:
         # Decode video frames with OpenCV first — the frame count sizes the
         # silent-audio fallback for videos without an audio track.
         frames_tensor = None
-        source_fps = 30
+        from fractions import Fraction
+        frame_rate = Fraction(30)
         try:
             import cv2
             cap = cv2.VideoCapture(video_path)
-            source_fps = int(round(cap.get(cv2.CAP_PROP_FPS))) or 30
+            # Keep the integer socket for existing models. Frame-preserving
+            # graphs can also carry the source time base to the encoder.
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            if fps > 0:
+                frame_rate = Fraction(fps).limit_denominator(1000000)
             frames = []
             while True:
                 ret, frame = cap.read()
@@ -429,11 +434,12 @@ class StimmaVideoParam:
             img = img.convert("RGB")
             image_np = np.array(img).astype(np.float32) / 255.0
             frames_tensor = torch.from_numpy(image_np)[None,]
-            source_fps = 30
+            frame_rate = Fraction(30)
 
         # Some models assign timestamps from a fixed frame rate rather than
         # accepting FPS as a separate input (MiniMax H3 reference video uses
         # 24 fps). Opt in per workflow; zero preserves legacy behavior.
+        source_fps = round(frame_rate) or 30
         target_fps = int(target_fps or 0)
         if target_fps > 0 and source_fps > 0 and target_fps != source_fps:
             source_count = frames_tensor.shape[0]
@@ -442,9 +448,11 @@ class StimmaVideoParam:
             frames_tensor = frames_tensor[indices]
             source_fps = target_fps
 
+        if target_fps > 0:
+            frame_rate = Fraction(target_fps)
         duration_s = frames_tensor.shape[0] / float(source_fps)
         audio = _load_video_audio(video_path, fallback_duration_s=duration_s)
-        return (frames_tensor, source_fps, audio)
+        return (frames_tensor, source_fps, audio, frame_rate)
 
     @staticmethod
     def _execute_part(video_path, part, target_fps, max_fps):
@@ -475,7 +483,7 @@ class StimmaVideoParam:
         if missing > 0:
             # No sound, or it ends before the picture: the rest is silence.
             waveform = torch.nn.functional.pad(waveform, (0, missing))
-        return (frames_tensor, fps, {"waveform": waveform, "sample_rate": rate})
+        return (frames_tensor, fps, {"waveform": waveform, "sample_rate": rate}, fps)
 
     @classmethod
     def IS_CHANGED(cls, video, required=True, ui_control="video_picker", ui_order=0,
@@ -524,7 +532,7 @@ class StimmaVideosParam:
 
     def execute(self, video, min_videos, max_videos, ui_control, ui_order, instructions=""):
         # Same placeholder behavior as StimmaVideoParam.
-        return StimmaVideoParam().execute(video, ui_control=ui_control, ui_order=ui_order)
+        return StimmaVideoParam().execute(video, ui_control=ui_control, ui_order=ui_order)[:2]
 
     @classmethod
     def IS_CHANGED(cls, video, min_videos=1, max_videos=3, ui_control="video_picker", ui_order=0, **kwargs):

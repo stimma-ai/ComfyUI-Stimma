@@ -2,7 +2,7 @@
   "id": "b2e9a4c7-1d6f-4e38-8a5b-9f0c3d7e2a14",
   "revision": 0,
   "last_node_id": 15,
-  "last_link_id": 13,
+  "last_link_id": 14,
   "nodes": [
     {
       "id": 1,
@@ -70,6 +70,13 @@
           "type": "AUDIO",
           "links": [
             13
+          ]
+        },
+        {
+          "name": "frame_rate",
+          "type": "STIMMA_FRAME_RATE",
+          "links": [
+            14
           ]
         }
       ],
@@ -457,6 +464,11 @@
           "widget": {
             "name": "_stimma_output_dir"
           }
+        },
+        {
+          "name": "frame_rate",
+          "type": "STIMMA_FRAME_RATE",
+          "link": 14
         }
       ],
       "outputs": [],
@@ -575,6 +587,14 @@
       15,
       3,
       "AUDIO"
+    ],
+    [
+      14,
+      2,
+      3,
+      15,
+      6,
+      "STIMMA_FRAME_RATE"
     ]
   ],
   "groups": [],
