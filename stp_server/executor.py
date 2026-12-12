@@ -231,7 +231,7 @@ async def execute_workflow(
 
     comfy = provider.comfy_client
     base_prompt = prompt
-    attempts_left = max(1, len(getattr(comfy, "instances", []) or [1]))
+    attempts_left = max(1, len(comfy.instances))
     try:
         while True:
             prompt = copy.deepcopy(base_prompt)

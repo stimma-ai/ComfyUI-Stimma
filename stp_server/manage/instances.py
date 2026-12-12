@@ -254,6 +254,7 @@ class InstanceMonitor:
     async def poll_once(self) -> bool:
         """Poll all instances. Returns True when any health flag flipped."""
         changed = False
+        started = time.monotonic()
         results = await asyncio.gather(*[self._poll(addr) for addr in self._statuses], return_exceptions=True)
         for addr, res in zip(list(self._statuses), results):
             if res is True:
@@ -263,6 +264,10 @@ class InstanceMonitor:
         for addr, st in self._statuses.items():
             inst = by_addr.get(addr)
             if inst is not None:
+                # A job found it unreachable after this probe began: the probe
+                # is stale, so leave it down until the next poll confirms.
+                if st.healthy and inst.unreachable_at > started:
+                    continue
                 self._client.set_healthy(inst, st.healthy)
         if changed:
             for cb in list(self._listeners):

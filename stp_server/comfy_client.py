@@ -6,10 +6,12 @@ import logging
 import os
 import asyncio
 import tempfile
+import time
 from contextlib import asynccontextmanager
 from typing import List, Dict, Any, Optional, AsyncIterator
 
 import aiohttp
+from yarl import URL
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,8 @@ class SingleComfy:
         # Liveness, maintained by the manager's instance monitor. Unhealthy
         # instances are skipped by Comfy.acquire() while a healthy one exists.
         self.healthy: bool = True
+        # When a job last found this instance unreachable (time.monotonic()).
+        self.unreachable_at: float = 0.0
 
     async def _get_session(self) -> aiohttp.ClientSession:
         """Get (or lazily create) a keep-alive HTTP session for this instance.
@@ -304,6 +308,12 @@ class SingleComfy:
         return ws
 
 
+def _host_port(addr: str):
+    """(host, port) the way aiohttp reports a connection to `addr`."""
+    url = URL(f"http://{addr}")
+    return url.raw_host, url.port
+
+
 def is_unreachable_error(exc: BaseException, addr: str) -> bool:
     """True when `exc` says the ComfyUI instance at `addr` can't be reached.
 
@@ -315,7 +325,7 @@ def is_unreachable_error(exc: BaseException, addr: str) -> bool:
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
         if isinstance(exc, aiohttp.ClientConnectorError):
-            if f"{exc.host}:{exc.port}" == addr:
+            if (exc.host, exc.port) == _host_port(addr):
                 return True
         exc = exc.__cause__ or exc.__context__
     return False
@@ -371,6 +381,7 @@ class Comfy:
     def mark_unreachable(self, instance: SingleComfy) -> None:
         """A job could not connect to `instance`: route around it now."""
         logger.warning(f"ComfyUI instance {instance.addr} is unreachable; routing jobs elsewhere")
+        instance.unreachable_at = time.monotonic()
         self.set_healthy(instance, False)
         if self.on_unreachable is not None:
             try:

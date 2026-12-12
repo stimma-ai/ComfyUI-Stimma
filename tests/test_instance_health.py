@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from stp_server.comfy_client import Comfy, SingleComfy, is_unreachable_error
+from stp_server.manage.instances import InstanceMonitor
 from stp_server.manage.manager import Manager, instances_down_summary
 
 
@@ -82,6 +83,44 @@ class TestUnreachableError(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(is_unreachable_error(caught.exception, addr))
         self.assertFalse(is_unreachable_error(caught.exception, "127.0.0.1:1"))
         self.assertFalse(is_unreachable_error(RuntimeError("HTTP 500"), addr))
+
+
+class TestUnreachableAddressForms(unittest.IsolatedAsyncioTestCase):
+    async def test_hostname_and_ipv6_addresses_match_their_own_failures(self):
+        port = _free_port()
+        for addr in (f"LocalHost:{port}", f"[::1]:{port}"):
+            inst = SingleComfy(addr)
+            try:
+                with self.assertRaises(Exception) as caught:
+                    await inst.get_object_info()
+            finally:
+                await inst._session.close()
+            self.assertTrue(is_unreachable_error(caught.exception, addr), addr)
+
+
+class TestStaleProbeKeepsJobVerdict(unittest.IsolatedAsyncioTestCase):
+    async def test_probe_started_before_a_job_failure_does_not_revive_the_worker(self):
+        comfy = Comfy(["127.0.0.1:8188"])
+        inst = comfy.instances[0]
+        monitor = InstanceMonitor(comfy)
+        status = monitor._statuses[inst.addr]
+
+        async def slow_ok_probe(addr):
+            comfy.mark_unreachable(inst)  # a job fails while this probe is in flight
+            status.healthy = True
+            return False
+
+        monitor._poll = slow_ok_probe
+        await monitor.poll_once()
+        self.assertFalse(inst.healthy)
+
+        async def fresh_ok_probe(addr):
+            status.healthy = True
+            return False
+
+        monitor._poll = fresh_ok_probe
+        await monitor.poll_once()
+        self.assertTrue(inst.healthy)
 
 
 class TestDownBannerAndNotices(unittest.IsolatedAsyncioTestCase):
