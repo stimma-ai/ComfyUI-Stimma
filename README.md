@@ -567,7 +567,9 @@ comfyui:
 
 All instances must have the same models and custom nodes installed — the plugin treats them as interchangeable. If you want different models on different GPUs, run a separate plugin instance on each ComfyUI with a distinct `provider.id`.
 
-The instance Stimma connects to (the first address) hosts the manager and drives the others: it monitors their liveness (jobs stop being routed to an unreachable instance), fans downloads out to instances on *other* machines (instances on the same machine share the model directory and download once), and restarts all of them together.
+The instance Stimma connects to (the first address) hosts the manager and drives the others: it monitors their liveness, fans downloads out to instances on *other* machines (instances on the same machine share the model directory and download once), and restarts all of them together.
+
+When an instance goes down, jobs wait for a healthy instance instead of being sent to it, and a job that finds an instance unreachable runs on another one. Stimma runs fewer jobs at once until the instance is back. The manager page shows a banner and Stimma shows a notice when an instance goes down and again when it comes back.
 
 ## Exposing ComfyUI workflows
 

@@ -187,6 +187,7 @@ class InstanceMonitor:
         self._our_prompt_ids_fn = our_prompt_ids_fn or (lambda: {})
         self._gpus: List[Dict[str, Any]] = []
         self._gpus_at = 0.0
+        self._wake = asyncio.Event()
 
     # -- lifecycle --
     def start(self):
@@ -205,6 +206,10 @@ class InstanceMonitor:
 
     def on_change(self, cb):
         self._listeners.append(cb)
+
+    def poll_soon(self):
+        """Something looks wrong (a job could not connect): poll right away."""
+        self._wake.set()
 
     def touch(self):
         """A UI is watching — poll faster for a while."""
@@ -258,7 +263,7 @@ class InstanceMonitor:
         for addr, st in self._statuses.items():
             inst = by_addr.get(addr)
             if inst is not None:
-                inst.healthy = st.healthy
+                self._client.set_healthy(inst, st.healthy)
         if changed:
             for cb in list(self._listeners):
                 try:
@@ -322,7 +327,12 @@ class InstanceMonitor:
         while True:
             active = (time.time() - self._last_interest) < 30
             checking = any(self.is_checking(s) for s in self.statuses)
-            await asyncio.sleep(1.0 if checking else (self._interval_active if active else self._interval_idle))
+            interval = 1.0 if checking else (self._interval_active if active else self._interval_idle)
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=interval)
+            except asyncio.TimeoutError:
+                pass
+            self._wake.clear()
             try:
                 await self.poll_once()
             except asyncio.CancelledError:

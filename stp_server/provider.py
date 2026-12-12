@@ -53,6 +53,8 @@ class StimmaPluginProvider(Provider):
 
         self._plugin_config = config
         self._comfy_client = comfy_client
+        # Keep the host's queue view honest as jobs get (or wait for) an instance.
+        comfy_client.on_lease_change = lambda: asyncio.ensure_future(self.push_queue_status())
         self._object_info: Optional[Dict[str, Any]] = None
         # Fingerprint of models/custom_nodes at the time _object_info was last
         # fetched. /object_info is tens of MB and ComfyUI rebuilds it by
@@ -254,6 +256,32 @@ class StimmaPluginProvider(Provider):
                 logger.debug("rebuild after registration failed", exc_info=True)
         self._last_state = None  # force a resend for the new session
         await self.push_state()
+        await self.push_queue_status()
+
+    async def _send_queue_status(self) -> None:
+        """queue.status with live capacity: only healthy instances take jobs.
+
+        Registration advertises every configured instance (the host reads
+        max_concurrent once per connection). Jobs beyond the healthy count wait
+        here for a healthy instance, so they are reported as queued, not
+        running, and capacity drops while an instance is down.
+        """
+        if not self._handler:
+            return
+        comfy = self._comfy_client
+        started = len(self._running_jobs)
+        running = min(started, comfy.in_use)
+        await self._handler.send_notification("queue.status", {
+            "queued": len(self._queued_jobs) + started - running,
+            "running": running,
+            "capacity": comfy.capacity,
+        })
+
+    async def push_queue_status(self) -> None:
+        try:
+            await self._send_queue_status()
+        except Exception:
+            logger.debug("queue.status send failed", exc_info=True)
 
     async def push_state(self, force: bool = False):
         """Compute and send provider.state if it changed (or force)."""
