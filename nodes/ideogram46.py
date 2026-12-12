@@ -101,6 +101,7 @@ class StimmaIdeogram46References:
     @classmethod
     def INPUT_TYPES(cls):
         optional = {f"image_{i}": ("IMAGE",) for i in range(1, MAX_REFERENCES + 1)}
+        optional["references_only"] = ("BOOLEAN", {"default": False})
         return {
             "required": {
                 "positive": ("CONDITIONING",),
@@ -120,10 +121,10 @@ class StimmaIdeogram46References:
         "Ideogram 4.6 reference preparation. Without images the canvas is width x height. With "
         "images, each is resized to the 32 px token grid within the 20,480-token reference budget "
         "and encoded as a reference; the canvas is the first image's size, or width x height when "
-        "edit_at_resolution is on."
+        "edit_at_resolution or references_only is on."
     )
 
-    def execute(self, positive, vae, width, height, edit_at_resolution=False, **images):
+    def execute(self, positive, vae, width, height, edit_at_resolution=False, references_only=False, **images):
         import node_helpers
 
         refs = [images[f"image_{i}"] for i in range(1, MAX_REFERENCES + 1) if images.get(f"image_{i}") is not None]
@@ -131,7 +132,7 @@ class StimmaIdeogram46References:
         if refs:
             latents = [vae.encode(image) for image in prepare_references(refs)]
             positive = node_helpers.conditioning_set_values(positive, {"reference_latents": latents}, append=True)
-        if refs and not edit_at_resolution:
+        if refs and not (edit_at_resolution or references_only):
             width, height = edit_canvas(int(refs[0].shape[2]), int(refs[0].shape[1]))
         else:
             width, height = fit_size(width, height, CANVAS_GRID)
@@ -181,7 +182,7 @@ class StimmaIdeogram46Snapback:
                 "shade_match": ("BOOLEAN", {"default": True}),
                 "edit_at_resolution": ("BOOLEAN", {"default": False}),
             },
-            "optional": {"reference": ("IMAGE",)},
+            "optional": {"reference": ("IMAGE",), "references_only": ("BOOLEAN", {"default": False})},
         }
 
     RETURN_TYPES = ("IMAGE",)
@@ -196,8 +197,8 @@ class StimmaIdeogram46Snapback:
     )
 
     def execute(self, image, enabled=True, change_threshold=15.0, blur=8.0, feather=60.0, shade_match=True,
-                edit_at_resolution=False, reference=None):
-        if reference is None:
+                edit_at_resolution=False, reference=None, references_only=False):
+        if references_only or reference is None:
             return (image,)
         return (snap_back(image, reference, change_threshold, blur, feather, shade_match, enabled,
                           edit_at_resolution),)
