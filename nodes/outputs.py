@@ -197,6 +197,7 @@ class StimmaVideoOutput:
                 # Set by Stimma for one part of a long video: only this many
                 # frames are the video's own, and the rest are not written.
                 "_stimma_keep_frames": ("INT", {"default": 0, "min": 0, "max": 1000000}),
+                "frame_rate": ("STIMMA_FRAME_RATE",),
             },
         }
 
@@ -207,7 +208,7 @@ class StimmaVideoOutput:
 
     def execute(self, frames, fps=16, filename_prefix="Stimma", audio=None,
                 generate_audio=True, _stimma_output_dir="", remove_audio=False, sidecars=None,
-                _stimma_keep_frames=0):
+                _stimma_keep_frames=0, frame_rate=None):
         import folder_paths
         import tempfile
         import subprocess
@@ -218,6 +219,8 @@ class StimmaVideoOutput:
         except ImportError:
             torch = None
 
+        if frame_rate is not None:
+            fps = frame_rate
         keep_frames = int(_stimma_keep_frames or 0)
         if 0 < keep_frames < int(frames.shape[0]):
             frames = frames[:keep_frames]
@@ -271,7 +274,7 @@ class StimmaVideoOutput:
             ]
             if audio_path:
                 # Keep every generated video frame; pad/trim audio to that duration.
-                cmd += ["-c:a", "aac", "-b:a", "192k", "-af", "apad", "-t", str(num_frames / fps)]
+                cmd += ["-c:a", "aac", "-b:a", "192k", "-af", "apad", "-t", str(float(num_frames / fps))]
             cmd += [output_path]
 
             # stderr goes to a temp file (not a pipe) so ffmpeg can never block
@@ -305,7 +308,7 @@ class StimmaVideoOutput:
             from .sidecars import publish_sidecars
             published = False
             try:
-                publish_sidecars(sidecars, output_path, fps, num_frames, width, height, ["video", "audio"] if audio_path else ["video"])
+                publish_sidecars(sidecars, output_path, float(fps), num_frames, width, height, ["video", "audio"] if audio_path else ["video"])
                 published = True
             except OSError:
                 import logging
