@@ -388,7 +388,9 @@
       ],
       "size": 9588217306,
       "sha256": "065b12b2ccd96cf7a79a89d8bb8bd932e7fd756b24ed249c980d1a712042d5af",
-      "gated": true
+      "gated": true,
+      "license": "ideogram-4-6-non-commercial",
+      "note": "The Ideogram 4.6 weights are licensed for non-commercial use only."
     },
     "krea2/krea2_darkbrush.safetensors": {
       "directory": "loras",
