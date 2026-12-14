@@ -324,6 +324,10 @@ which is gated: request access on Hugging Face and give the manager a token
 before downloading. The Qwen3-VL text encoder is shared with Qwen Image 2.1 and the
 VAE with FLUX.2 and Ideogram 4.
 
+The Ideogram 4.6 weights are released under a non-commercial license
+(`ideogram-4-6-non-commercial`, on the model page), so use them for
+non-commercial work only.
+
 ## MiniMax H3 Image
 
 `MiniMax H3 Image` (`minimax-h3-image`) is one fused text-to-image and
