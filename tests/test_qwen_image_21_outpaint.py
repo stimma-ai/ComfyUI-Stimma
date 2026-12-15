@@ -46,7 +46,10 @@ class QwenImage21OutpaintTests(unittest.TestCase):
         self.assertEqual(enc['class_type'], 'TextEncodeQwenImage21')
         # Image 1 is the marked, pre-scaled canvas; image 2 is the untouched source.
         self.assertEqual(enc['inputs']['images.image_1'], ['80', 0])
-        self.assertEqual(enc['inputs']['images.image_2'], ['20', 0])
+        self.assertEqual(enc['inputs']['images.image_2'], ['309', 0])
+        # The source reference is capped near 1 MP; the full-res source still feeds the pad/composite.
+        self.assertEqual(api['309']['inputs']['image'], ['20', 0])
+        self.assertEqual(api['309']['inputs']['megapixels'], 1.0)
         # Resolution 0 keeps image 1 at the pre-scaled size the noise-masked latent was encoded at.
         self.assertEqual(enc['inputs']['resolution'], 0)
         self.assertEqual(api['83']['inputs']['width'], ['81', 0])
