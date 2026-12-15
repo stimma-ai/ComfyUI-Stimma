@@ -1297,7 +1297,8 @@
       "used_by": [
         "Stimma-Qwen-Image-2.1.json",
         "Stimma-Qwen-Image-2.1-Edit.json",
-        "Stimma-Qwen-Image-2.1-Inpaint.json"
+        "Stimma-Qwen-Image-2.1-Inpaint.json",
+        "Stimma-Qwen-Image-2.1-Outpaint.json"
       ],
       "size": 7256783064,
       "sha256": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d",
@@ -1315,6 +1316,7 @@
         "Stimma-Qwen-Image-2.1-Edit.json",
         "Stimma-Qwen-Image-2.1-Turbo.json",
         "Stimma-Qwen-Image-2.1-Inpaint.json",
+        "Stimma-Qwen-Image-2.1-Outpaint.json",
         "Stimma-Qwen-Image-2.1-Turbo-Inpaint.json",
         "Stimma-Ideogram4.6.json"
       ],
@@ -1334,6 +1336,7 @@
         "Stimma-Qwen-Image-2.1-Edit.json",
         "Stimma-Qwen-Image-2.1-Turbo.json",
         "Stimma-Qwen-Image-2.1-Inpaint.json",
+        "Stimma-Qwen-Image-2.1-Outpaint.json",
         "Stimma-Qwen-Image-2.1-Turbo-Inpaint.json"
       ],
       "size": 675509688,

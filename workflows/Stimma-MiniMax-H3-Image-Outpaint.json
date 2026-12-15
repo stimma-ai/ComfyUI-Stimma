@@ -2,7 +2,7 @@
   "id": "eefb25e3-3beb-46a6-9cd5-b9e73318ed06",
   "revision": 0,
   "last_node_id": 307,
-  "last_link_id": 61,
+  "last_link_id": 62,
   "nodes": [
     {
       "id": 1,
@@ -163,7 +163,8 @@
             2,
             7,
             12,
-            23
+            23,
+            62
           ],
           "slot_index": 0
         }
@@ -461,7 +462,7 @@
         "Node name for S&R": "DrawMaskOnImage"
       },
       "widgets_values": [
-        "0, 255, 0",
+        "255, 0, 255",
         "cpu"
       ],
       "title": "Fill new area"
@@ -1074,6 +1075,12 @@
           "type": "IMAGE",
           "shape": 7,
           "link": 32
+        },
+        {
+          "name": "images.image_2",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": 62
         }
       ],
       "outputs": [
@@ -1094,7 +1101,7 @@
         "Node name for S&R": "MiniMaxH3ImageConditioning"
       },
       "widgets_values": [
-        "Edit <Picture 1>. This reference already has the exact desired output canvas and composition. Replace only the bright green border with a seamless continuation of the adjacent scene. Preserve the existing picture at its exact position and scale. Continue all surfaces, textures, lighting gradients, perspective lines, and boundaries across the join at the same positions and angles. Do not reframe, shift, crop, zoom, add a frame, or draw a seam. Leave no green. The finished result must look like one continuous photograph or artwork.",
+        "Edit <Picture 1>. Remove the magenta area and paint a natural continuation of Picture 2 there instead, showing what lies beyond its edges, in the natural colors of Picture 2. Leave no magenta or pink tint.",
         2048,
         2048
       ]
@@ -2839,6 +2846,14 @@
       60,
       8,
       "COMBO"
+    ],
+    [
+      62,
+      20,
+      0,
+      70,
+      6,
+      "IMAGE"
     ]
   ],
   "groups": [],

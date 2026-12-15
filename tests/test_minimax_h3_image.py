@@ -66,6 +66,12 @@ class MiniMaxH3ImageTests(unittest.TestCase):
                 self.assertEqual(api['42']['inputs']['mask'], ['23', 1])
                 self.assertEqual(api['43']['inputs']['images'], ['42', 0])
                 self.assertEqual(api['70']['inputs']['images.image_1'], ['80', 0])
+                # H3 copies a bright green marker instead of replacing it; a magenta
+                # canvas plus the untouched source as Picture 2 fills reliably.
+                self.assertEqual(api['70']['inputs']['images.image_2'], ['20', 0])
+                ui = {n['id']: n for n in w['nodes']}
+                self.assertEqual(ui[24]['widgets_values'][0], '255, 0, 255')
+                self.assertIn('Picture 2', ui[70]['widgets_values'][0])
                 self.assertEqual(api['60']['inputs']['latent_image'], ['85', 0])
                 self.assertEqual(api['85']['inputs']['samples'], ['84', 0])
                 self.assertEqual(api['85']['inputs']['mask'], ['86', 0])
