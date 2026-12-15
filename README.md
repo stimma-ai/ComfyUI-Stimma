@@ -181,6 +181,14 @@ and models. Update the plugin and restart ComfyUI to install the new bundled
 workflows, then reopen the image editor to refresh its picker. No Stimma app
 update is required.
 
+**Qwen Image 2.1 Outpaint** (`qwen-image-2.1-outpaint`) gives the image
+editor's Expand a Qwen option. It takes one source image and the four
+`expand_*_pct` controls, paints the new canvas magenta, and renders it at about
+2 MP with a latent noise mask anchoring the existing image. The untouched source
+goes in as a second reference, so the model continues the scene instead of
+copying the marker. The result is color-matched and composited onto the exact
+expanded canvas, keeping the source pixels outside the `mask_feather` seam.
+
 ## Qwen Image 2.1
 
 `Qwen Image 2.1` (`qwen-image-2.1`) is one unified generation/editing tool.
@@ -366,7 +374,9 @@ identity:
 - `minimax-h3-image-outpaint` advertises `outpaint-image` for Expand. It accepts
   one source and the four `expand_*_pct` controls, renders the marked canvas at
   about 4 MP with a latent noise mask anchoring the existing image, and
-  composites to the exact expanded size. `mask_feather` blends
+  composites to the exact expanded size. The new canvas is marked magenta and
+  the untouched source is passed as Picture 2: H3 tends to keep a green marker
+  as-is, which left a flat gray band after color matching. `mask_feather` blends
   the join; source pixels outside that seam are preserved. Expand is marked
   Experimental: border continuation can still show visible seams.
 
