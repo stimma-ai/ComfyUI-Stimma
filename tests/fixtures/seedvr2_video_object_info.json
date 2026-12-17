@@ -1,0 +1,1199 @@
+{
+ "StimmaToolInfo": {
+  "input": {
+   "required": {
+    "slug": [
+     "STRING",
+     {
+      "default": "my-tool"
+     }
+    ],
+    "display_name": [
+     "STRING",
+     {
+      "default": "My Tool"
+     }
+    ],
+    "task_types": [
+     "STRING",
+     {
+      "default": "text-to-image"
+     }
+    ],
+    "badges": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   },
+   "optional": {
+    "model_vendor": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "model": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "slug",
+    "display_name",
+    "task_types",
+    "badges",
+    "description"
+   ],
+   "optional": [
+    "model_vendor",
+    "model",
+    "instructions"
+   ]
+  },
+  "is_input_list": false,
+  "output": [],
+  "output_is_list": [],
+  "output_name": [],
+  "name": "StimmaToolInfo",
+  "display_name": "Stimma Tool Info",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma",
+  "output_node": true,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaVideoParam": {
+  "input": {
+   "required": {
+    "video": [
+     []
+    ],
+    "required": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "ui_control": [
+     [
+      "video_picker"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ],
+    "target_fps": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 240
+     }
+    ]
+   },
+   "optional": {
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "part_frames": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100000,
+      "tooltip": "Most frames the workflow takes in one run. Stimma runs longer videos in parts of this size and joins the results. 0 runs the whole video at once."
+     }
+    ],
+    "part_step": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 1000,
+      "tooltip": "The workflow takes part_frames, or that less a multiple of this. A model that wants 1 + 8k frames with part_frames 361 uses 8."
+     }
+    ],
+    "part_overlap": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 1000,
+      "tooltip": "Frames that neighboring parts share. The join fades from one part to the next across them, which hides the change in how a model renders each part. 0 joins parts with a hard cut."
+     }
+    ],
+    "max_fps": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 240,
+      "tooltip": "When running in parts, videos faster than this are brought down to it first. 0 keeps the video's own rate."
+     }
+    ],
+    "_stimma_part": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "video",
+    "required",
+    "ui_control",
+    "ui_order",
+    "target_fps"
+   ],
+   "optional": [
+    "instructions",
+    "part_frames",
+    "part_step",
+    "part_overlap",
+    "max_fps",
+    "_stimma_part"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "IMAGE",
+   "INT",
+   "AUDIO",
+   "STIMMA_FRAME_RATE"
+  ],
+  "output_is_list": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "output_name": [
+   "frames",
+   "fps",
+   "audio",
+   "frame_rate"
+  ],
+  "name": "StimmaVideoParam",
+  "display_name": "Stimma Video",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaSeedParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "seed"
+     }
+    ],
+    "value": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 18446744073709551615
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 99,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "name",
+    "value",
+    "ui_order"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "INT"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "seed"
+  ],
+  "name": "StimmaSeedParam",
+  "display_name": "Stimma Seed",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaIntParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "steps"
+     }
+    ],
+    "value": [
+     "INT",
+     {
+      "default": 20,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "minimum": [
+     "INT",
+     {
+      "default": 1,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "maximum": [
+     "INT",
+     {
+      "default": 150,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "step": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 1000,
+      "display": "number"
+     }
+    ],
+    "ui_control": [
+     [
+      "input",
+      "slider",
+      "upscale_resolution"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "ui_format": [
+     [
+      "",
+      "percent",
+      "seconds"
+     ]
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "name",
+    "value",
+    "minimum",
+    "maximum",
+    "step",
+    "ui_control",
+    "ui_order",
+    "ui_description",
+    "ui_format"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "INT"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "value"
+  ],
+  "name": "StimmaIntParam",
+  "display_name": "Stimma Int",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaStringParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "sampler"
+     }
+    ],
+    "value": [
+     "STRING",
+     {
+      "default": "euler"
+     }
+    ],
+    "enum_values": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "ui_control": [
+     [
+      "dropdown",
+      "textarea"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "name",
+    "value",
+    "enum_values",
+    "ui_control",
+    "ui_order",
+    "ui_description"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "STRING"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "value"
+  ],
+  "name": "StimmaStringParam",
+  "display_name": "Stimma String",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Params",
+  "output_node": false,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaVideoOutput": {
+  "input": {
+   "required": {
+    "frames": [
+     "IMAGE"
+    ],
+    "fps": [
+     "INT",
+     {
+      "default": 16,
+      "min": 1,
+      "max": 120
+     }
+    ],
+    "filename_prefix": [
+     "STRING",
+     {
+      "default": "Stimma"
+     }
+    ]
+   },
+   "optional": {
+    "audio": [
+     "AUDIO"
+    ],
+    "generate_audio": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "_stimma_output_dir": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "remove_audio": [
+     "BOOLEAN",
+     {
+      "default": false
+     }
+    ],
+    "sidecars": [
+     "STIMMA_SIDECARS"
+    ],
+    "_stimma_keep_frames": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 1000000
+     }
+    ],
+    "frame_rate": [
+     "STIMMA_FRAME_RATE"
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "frames",
+    "fps",
+    "filename_prefix"
+   ],
+   "optional": [
+    "audio",
+    "generate_audio",
+    "_stimma_output_dir",
+    "remove_audio",
+    "sidecars",
+    "_stimma_keep_frames",
+    "frame_rate"
+   ]
+  },
+  "is_input_list": false,
+  "output": [],
+  "output_is_list": [],
+  "output_name": [],
+  "name": "StimmaVideoOutput",
+  "display_name": "Stimma Video Output",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma/Outputs",
+  "output_node": true,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "StimmaLayoutGroup": {
+  "input": {
+   "required": {
+    "group_label": [
+     "STRING",
+     {
+      "default": "Settings"
+     }
+    ],
+    "param_names": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "collapsed": [
+     "BOOLEAN",
+     {
+      "default": false
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "group_label",
+    "param_names",
+    "collapsed",
+    "ui_order"
+   ]
+  },
+  "is_input_list": false,
+  "output": [],
+  "output_is_list": [],
+  "output_name": [],
+  "name": "StimmaLayoutGroup",
+  "display_name": "Stimma Layout Group",
+  "description": "",
+  "python_module": "custom_nodes.ComfyUI-Stimma",
+  "category": "Stimma",
+  "output_node": true,
+  "has_intermediate_output": false,
+  "search_aliases": []
+ },
+ "SeedVR2LoadDiTModel": {
+  "input": {
+   "required": {
+    "model": [
+     "COMBO",
+     {
+      "tooltip": "DiT (Diffusion Transformer) model for video upscaling.\nModels automatically download on first use.\nAdditional models can be added to the ComfyUI models folder.",
+      "default": "seedvr2_ema_3b_fp8_e4m3fn.safetensors",
+      "multiselect": false,
+      "options": [
+       "seedvr2_ema_3b-Q4_K_M.gguf",
+       "seedvr2_ema_3b-Q8_0.gguf",
+       "seedvr2_ema_3b_fp8_e4m3fn.safetensors",
+       "seedvr2_ema_3b_fp16.safetensors",
+       "seedvr2_ema_7b-Q4_K_M.gguf",
+       "seedvr2_ema_7b_fp8_e4m3fn_mixed_block35_fp16.safetensors",
+       "seedvr2_ema_7b_fp16.safetensors",
+       "seedvr2_ema_7b_sharp-Q4_K_M.gguf",
+       "seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors",
+       "seedvr2_ema_7b_sharp_fp16.safetensors"
+      ]
+     }
+    ],
+    "device": [
+     "COMBO",
+     {
+      "tooltip": "GPU device for DiT model inference (upscaling phase)",
+      "default": "cuda:0",
+      "multiselect": false,
+      "options": [
+       "cuda:0"
+      ]
+     }
+    ]
+   },
+   "optional": {
+    "blocks_to_swap": [
+     "INT",
+     {
+      "tooltip": "Number of transformer blocks to swap between devices for VRAM optimization.\n\u2022 0: Disabled (default)\n\u2022 3B model: 0-32 blocks\n\u2022 7B model: 0-36 blocks\n\nRequires offload_device to be set and different from device.",
+      "default": 0,
+      "min": 0,
+      "max": 36,
+      "step": 1
+     }
+    ],
+    "swap_io_components": [
+     "BOOLEAN",
+     {
+      "tooltip": "Offload input/output embeddings and normalization layers to reduce VRAM.\nRequires offload_device to be set and different from device.",
+      "default": false
+     }
+    ],
+    "offload_device": [
+     "COMBO",
+     {
+      "tooltip": "Device to offload DiT model when not actively processing.\n\u2022 'none': Keep model on inference device (default, fastest)\n\u2022 'cpu': Offload to system RAM (reduces VRAM usage)\n\u2022 'cuda:X': Offload to another GPU (good balance if available)\n\nRequired for BlockSwap (blocks_to_swap or swap_io_components).",
+      "default": "none",
+      "multiselect": false,
+      "options": [
+       "none",
+       "cpu",
+       "cuda:0"
+      ]
+     }
+    ],
+    "cache_model": [
+     "BOOLEAN",
+     {
+      "tooltip": "Keep DiT model loaded on offload_device between workflow runs.\nUseful for batch processing to avoid repeated loading.\nRequires offload_device to be set.",
+      "default": false
+     }
+    ],
+    "attention_mode": [
+     "COMBO",
+     {
+      "tooltip": "Attention computation backend:\n\u2022 sdpa: PyTorch scaled_dot_product_attention (default, stable, always available)\n\u2022 flash_attn: Flash Attention 2 (faster on supported hardware, requires flash-attn package)\n\nSDPA is recommended - stable and works everywhere.\nFlash Attention provides speedup through optimized CUDA kernels on compatible GPUs.",
+      "default": "sdpa",
+      "multiselect": false,
+      "options": [
+       "sdpa",
+       "flash_attn"
+      ]
+     }
+    ],
+    "torch_compile_args": [
+     "TORCH_COMPILE_ARGS",
+     {
+      "tooltip": "Optional torch.compile optimization settings from SeedVR2 Torch Compile Settings node.\nProvides 20-40% speedup with compatible PyTorch 2.0+ and Triton installation."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "model",
+    "device"
+   ],
+   "optional": [
+    "blocks_to_swap",
+    "swap_io_components",
+    "offload_device",
+    "cache_model",
+    "attention_mode",
+    "torch_compile_args"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "SEEDVR2_DIT"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "SEEDVR2_DIT"
+  ],
+  "output_tooltips": [
+   "DiT model configuration containing model path, device settings, BlockSwap parameters, and compilation options. Connect to Video Upscaler node."
+  ],
+  "output_matchtypes": null,
+  "name": "SeedVR2LoadDiTModel",
+  "display_name": "SeedVR2 (Down)Load DiT Model",
+  "description": "Load and configure SeedVR2 DiT (Diffusion Transformer) model for video upscaling. Supports BlockSwap memory optimization for low VRAM systems, model caching for batch processing, multi-GPU offloading, and torch.compile acceleration. \n\nConnect to Video Upscaler node.",
+  "python_module": "custom_nodes.ComfyUI-SeedVR2_VideoUpscaler",
+  "category": "SEEDVR2",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "SeedVR2LoadVAEModel": {
+  "input": {
+   "required": {
+    "model": [
+     "COMBO",
+     {
+      "tooltip": "VAE (Variational Autoencoder) model for encoding/decoding.\nModels automatically download on first use.\nAdditional models can be added to the ComfyUI models folder.",
+      "default": "ema_vae_fp16.safetensors",
+      "multiselect": false,
+      "options": [
+       "ema_vae_fp16.safetensors"
+      ]
+     }
+    ],
+    "device": [
+     "COMBO",
+     {
+      "tooltip": "GPU device for VAE model inference (encoding/decoding phases)",
+      "default": "cuda:0",
+      "multiselect": false,
+      "options": [
+       "cuda:0"
+      ]
+     }
+    ]
+   },
+   "optional": {
+    "encode_tiled": [
+     "BOOLEAN",
+     {
+      "tooltip": "Enable tiled encoding to reduce VRAM usage during the encoding phase",
+      "default": false
+     }
+    ],
+    "encode_tile_size": [
+     "INT",
+     {
+      "tooltip": "Encoding tile size in pixels (default: 1024).\nApplied to both height and width.\nLower values reduce VRAM usage but may increase processing time.\nOnly used when encode_tiled is enabled.",
+      "default": 1024,
+      "min": 64,
+      "step": 32
+     }
+    ],
+    "encode_tile_overlap": [
+     "INT",
+     {
+      "tooltip": "Pixel overlap between encoding tiles (default: 128).\nReduces visible seams between tiles through blending.\nHigher values improve quality but slow processing.\nOnly used when encode_tiled is enabled.",
+      "default": 128,
+      "min": 0,
+      "step": 32
+     }
+    ],
+    "decode_tiled": [
+     "BOOLEAN",
+     {
+      "tooltip": "Enable tiled decoding to reduce VRAM usage during the decoding phase",
+      "default": false
+     }
+    ],
+    "decode_tile_size": [
+     "INT",
+     {
+      "tooltip": "Decoding tile size in pixels (default: 1024).\nApplied to both height and width.\nLower values reduce VRAM usage but may increase processing time.\nOnly used when decode_tiled is enabled.",
+      "default": 1024,
+      "min": 64,
+      "step": 32
+     }
+    ],
+    "decode_tile_overlap": [
+     "INT",
+     {
+      "tooltip": "Pixel overlap between decoding tiles (default: 128).\nReduces visible seams between tiles through blending.\nHigher values improve quality but slow processing.\nOnly used when decode_tiled is enabled.",
+      "default": 128,
+      "min": 0,
+      "step": 32
+     }
+    ],
+    "tile_debug": [
+     "COMBO",
+     {
+      "tooltip": "Tile debug visualization mode:\n\u2022 'false': No visualization overlay (default)\n\u2022 'encode': Show encoding tile boundaries\n\u2022 'decode': Show decoding tile boundaries\n\nOnly works when respective tiling is enabled.",
+      "default": "false",
+      "multiselect": false,
+      "options": [
+       "false",
+       "encode",
+       "decode"
+      ]
+     }
+    ],
+    "offload_device": [
+     "COMBO",
+     {
+      "tooltip": "Device to offload VAE model when not actively processing.\n\u2022 'none': Keep model on inference device (default, fastest)\n\u2022 'cpu': Offload to system RAM (reduces VRAM usage)\n\u2022 'cuda:X': Offload to another GPU (good balance if available)",
+      "default": "none",
+      "multiselect": false,
+      "options": [
+       "none",
+       "cpu",
+       "cuda:0"
+      ]
+     }
+    ],
+    "cache_model": [
+     "BOOLEAN",
+     {
+      "tooltip": "Keep VAE model loaded on offload_device between workflow runs.\nUseful for batch processing to avoid repeated loading.\nRequires offload_device to be set.",
+      "default": false
+     }
+    ],
+    "torch_compile_args": [
+     "TORCH_COMPILE_ARGS",
+     {
+      "tooltip": "Optional torch.compile optimization settings from SeedVR2 Torch Compile Settings node.\nProvides 15-25% speedup with compatible PyTorch 2.0+ and Triton installation."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "model",
+    "device"
+   ],
+   "optional": [
+    "encode_tiled",
+    "encode_tile_size",
+    "encode_tile_overlap",
+    "decode_tiled",
+    "decode_tile_size",
+    "decode_tile_overlap",
+    "tile_debug",
+    "offload_device",
+    "cache_model",
+    "torch_compile_args"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "SEEDVR2_VAE"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "SEEDVR2_VAE"
+  ],
+  "output_tooltips": [
+   "VAE model configuration containing model path, device settings, tiling parameters, and compilation options. Connect to Video Upscaler node."
+  ],
+  "output_matchtypes": null,
+  "name": "SeedVR2LoadVAEModel",
+  "display_name": "SeedVR2 (Down)Load VAE Model",
+  "description": "Load and configure SeedVR2 VAE (Variational Autoencoder) for encoding/decoding video frames to/from latent space. Supports tiled processing to handle high resolutions on limited VRAM, model caching, multi-GPU offloading, and torch.compile acceleration. \n\nConnect to Video Upscaler node.",
+  "python_module": "custom_nodes.ComfyUI-SeedVR2_VideoUpscaler",
+  "category": "SEEDVR2",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "SeedVR2VideoUpscaler": {
+  "input": {
+   "required": {
+    "image": [
+     "IMAGE",
+     {
+      "tooltip": "Input video frames as image batch.\nAccepts both RGB (3-channel) and RGBA (4-channel) formats.\nOutput format will match input format."
+     }
+    ],
+    "dit": [
+     "SEEDVR2_DIT",
+     {
+      "tooltip": "DiT model configuration from SeedVR2 (Down)Load DiT Model node"
+     }
+    ],
+    "vae": [
+     "SEEDVR2_VAE",
+     {
+      "tooltip": "VAE model configuration from SeedVR2 (Down)Load VAE Model node"
+     }
+    ],
+    "seed": [
+     "INT",
+     {
+      "tooltip": "Random seed for reproducible generation (default: 42).\nSame seed with same inputs produces identical output.",
+      "default": 42,
+      "min": 0,
+      "max": 4294967295,
+      "step": 1
+     }
+    ],
+    "resolution": [
+     "INT",
+     {
+      "tooltip": "Target resolution for the shortest edge in pixels (default: 1080).\nAutomatically maintains aspect ratio of input.\nEven values required for optimal processing.",
+      "default": 1080,
+      "min": 16,
+      "max": 16384,
+      "step": 2
+     }
+    ],
+    "max_resolution": [
+     "INT",
+     {
+      "tooltip": "Maximum resolution limit for any dimension (default: 0, no limit).\nIf any edge exceeds this after applying resolution,\nboth dimensions are scaled down proportionally.\nUseful to prevent excessive VRAM usage on extreme aspect ratios.",
+      "default": 0,
+      "min": 0,
+      "max": 16384,
+      "step": 2
+     }
+    ],
+    "batch_size": [
+     "INT",
+     {
+      "tooltip": "Number of frames processed together per batch (default: 5).\nMust follow pattern 4n+1: 1, 5, 9, 13, 17, 21, ...\n\n\u2022 Higher values: Better temporal consistency and faster processing\n\u2022 Lower values: Reduced VRAM usage\n\nIdeally match to shot length for best quality.",
+      "default": 5,
+      "min": 1,
+      "max": 16384,
+      "step": 4
+     }
+    ],
+    "uniform_batch_size": [
+     "BOOLEAN",
+     {
+      "tooltip": "Pad final batch to match batch_size (default: False).\nPrevents temporal artifacts caused by small final batch.\nAdd extra compute but recommended for optimal quality.",
+      "default": false
+     }
+    ],
+    "color_correction": [
+     "COMBO",
+     {
+      "tooltip": "Corrects color shifts in upscaled output to match original input (default: lab).\nThe upscaling process may alter colors; this applies color grading to restore them.\n\n\u2022 lab: Perceptual color matching with detail preservation (recommended)\n\u2022 wavelet: Frequency-based natural colors, preserves fine details\n\u2022 wavelet_adaptive: Wavelet base with targeted saturation correction\n\u2022 hsv: Hue-conditional saturation matching\n\u2022 adain: Statistical style transfer approach\n\u2022 none: No color correction applied",
+      "default": "lab",
+      "multiselect": false,
+      "options": [
+       "lab",
+       "wavelet",
+       "wavelet_adaptive",
+       "hsv",
+       "adain",
+       "none"
+      ]
+     }
+    ]
+   },
+   "optional": {
+    "temporal_overlap": [
+     "INT",
+     {
+      "tooltip": "Overlapping frames between consecutive batches (default: 0, disabled).\nImproves temporal consistency across batch boundaries through blending.\nValues 1-4 work well for most content.",
+      "default": 0,
+      "min": 0,
+      "max": 16,
+      "step": 1
+     }
+    ],
+    "prepend_frames": [
+     "INT",
+     {
+      "tooltip": "Number of frames to prepend (reversed from start) before processing (default: 0).\nHelps reduce artifacts at video beginning.\nPrepended frames are automatically removed from final output.",
+      "default": 0,
+      "min": 0,
+      "max": 32,
+      "step": 1
+     }
+    ],
+    "input_noise_scale": [
+     "FLOAT",
+     {
+      "tooltip": "Input noise injection scale (default: 0.0, disabled).\nAdds controlled variation to input images before encoding.\nRange: 0.0 (no noise) to 1.0 (maximum noise).\nCan help with certain types of artifacts.",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.001
+     }
+    ],
+    "latent_noise_scale": [
+     "FLOAT",
+     {
+      "tooltip": "Latent space noise injection scale (default: 0.0, disabled).\nAdds controlled variation during the diffusion process.\nRange: 0.0 (no noise) to 1.0 (maximum noise).\nCan soften details if input_noise_scale doesn't help.",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.001
+     }
+    ],
+    "offload_device": [
+     "COMBO",
+     {
+      "tooltip": "Device for storing intermediate tensors between processing phases (default: cpu).\n\u2022 'none': Keep all tensors on inference device (fastest but highest VRAM usage)\n\u2022 'cpu': Offload to system RAM (recommended for long videos, slower transfers)\n\u2022 'cuda:X': Offload to another GPU (good balance if available, faster than CPU)",
+      "default": "cpu",
+      "multiselect": false,
+      "options": [
+       "none",
+       "cpu",
+       "cuda:0"
+      ]
+     }
+    ],
+    "enable_debug": [
+     "BOOLEAN",
+     {
+      "tooltip": "Enable detailed debug logging (default: False).\nShows memory usage, timing information, and processing details.\nUseful for troubleshooting errors and performance issues.",
+      "default": false
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "image",
+    "dit",
+    "vae",
+    "seed",
+    "resolution",
+    "max_resolution",
+    "batch_size",
+    "uniform_batch_size",
+    "color_correction"
+   ],
+   "optional": [
+    "temporal_overlap",
+    "prepend_frames",
+    "input_noise_scale",
+    "latent_noise_scale",
+    "offload_device",
+    "enable_debug"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "IMAGE"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "IMAGE"
+  ],
+  "output_tooltips": [
+   "Upscaled video frames with color correction applied. Format (RGB/RGBA) matches input. Range [0, 1] normalized for ComfyUI compatibility."
+  ],
+  "output_matchtypes": null,
+  "name": "SeedVR2VideoUpscaler",
+  "display_name": "SeedVR2 Video Upscaler (v2.5.14)",
+  "description": "SeedVR2 main upscaling node: processes video frames using DiT and VAE models with diffusion-based enhancement. Handles RGB/RGBA formats, maintains temporal consistency across frames, applies color correction, and manages VRAM through intelligent tensor offloading. \n\nRequires DiT and VAE model configurations.",
+  "python_module": "custom_nodes.ComfyUI-SeedVR2_VideoUpscaler",
+  "category": "SEEDVR2",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
+ "SeedVR2TorchCompileSettings": {
+  "input": {
+   "required": {
+    "backend": [
+     "COMBO",
+     {
+      "tooltip": "Compilation backend:\n\u2022 inductor: Full optimization with Triton kernel generation and fusion (recommended)\n\u2022 cudagraphs: Lightweight wrapper using CUDA graphs, no kernel optimization",
+      "default": "inductor",
+      "multiselect": false,
+      "options": [
+       "inductor",
+       "cudagraphs"
+      ]
+     }
+    ],
+    "mode": [
+     "COMBO",
+     {
+      "tooltip": "Optimization level (compilation time vs runtime performance):\n\u2022 default: Fast compilation with good speedup (recommended for development)\n\u2022 reduce-overhead: Lower overhead, optimized for smaller models\n\u2022 max-autotune: Slowest compilation, best runtime performance (recommended for production)\n\u2022 max-autotune-no-cudagraphs: Like max-autotune but without CUDA graphs",
+      "default": "default",
+      "multiselect": false,
+      "options": [
+       "default",
+       "reduce-overhead",
+       "max-autotune",
+       "max-autotune-no-cudagraphs"
+      ]
+     }
+    ],
+    "fullgraph": [
+     "BOOLEAN",
+     {
+      "tooltip": "Compile entire model as single graph without breaks.\n\u2022 False: Allow graph breaks for better compatibility (default)\n\u2022 True: Enforce no breaks for maximum optimization (may fail with dynamic shapes)",
+      "default": false
+     }
+    ],
+    "dynamic": [
+     "BOOLEAN",
+     {
+      "tooltip": "Handle varying input shapes without recompilation.\n\u2022 False: Specialize for exact input shapes (default)\n\u2022 True: Create dynamic kernels that adapt to shape variations\n\nEnable when processing different resolutions or batch sizes.",
+      "default": false
+     }
+    ],
+    "dynamo_cache_size_limit": [
+     "INT",
+     {
+      "tooltip": "Maximum cached compiled versions per function (default: 64).\nControls how many shape variations to compile before stopping.\n\n\u2022 Increase: When processing many different input shapes (more memory usage)\n\u2022 Decrease: When recompilation cost outweighs benefits (faster fallback to eager)",
+      "default": 64,
+      "min": 0,
+      "max": 1024,
+      "step": 1
+     }
+    ],
+    "dynamo_recompile_limit": [
+     "INT",
+     {
+      "tooltip": "Maximum recompilation attempts before fallback to eager mode (default: 128).\nSafety limit to prevent infinite compilation loops.\n\nOnly increase if you see 'hit config.recompile_limit' warnings and have bounded shape variations.",
+      "default": 128,
+      "min": 0,
+      "max": 1024,
+      "step": 1
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "backend",
+    "mode",
+    "fullgraph",
+    "dynamic",
+    "dynamo_cache_size_limit",
+    "dynamo_recompile_limit"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "TORCH_COMPILE_ARGS"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "TORCH_COMPILE_ARGS"
+  ],
+  "output_tooltips": [
+   "torch.compile optimization settings including backend, mode, and Dynamo configuration. Connect to DiT and/or VAE model loader nodes."
+  ],
+  "output_matchtypes": null,
+  "name": "SeedVR2TorchCompileSettings",
+  "display_name": "SeedVR2 Torch Compile Settings",
+  "description": "Configure SeedVR2 torch.compile optimization for 20-40% DiT speedup and 15-25% VAE speedup. Trades longer first-run compilation time for faster inference.\n\nConnect to DiT and/or VAE model loaders. Requires PyTorch 2.0+ and Triton for inductor backend.",
+  "python_module": "custom_nodes.ComfyUI-SeedVR2_VideoUpscaler",
+  "category": "SEEDVR2",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": false,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": null,
+  "essentials_category": null,
+  "has_intermediate_output": false
+ }
+}

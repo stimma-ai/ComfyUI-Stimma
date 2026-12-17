@@ -125,6 +125,48 @@
       "default": "",
       "multiline": true
      }
+    ],
+    "part_frames": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100000,
+      "tooltip": "Most frames the workflow takes in one run. Stimma runs longer videos in parts of this size and joins the results. 0 runs the whole video at once."
+     }
+    ],
+    "part_step": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 1000,
+      "tooltip": "The workflow takes part_frames, or that less a multiple of this. A model that wants 1 + 8k frames with part_frames 361 uses 8."
+     }
+    ],
+    "part_overlap": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 1000,
+      "tooltip": "Frames that neighboring parts share. The join fades from one part to the next across them, which hides the change in how a model renders each part. 0 joins parts with a hard cut."
+     }
+    ],
+    "max_fps": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 240,
+      "tooltip": "When running in parts, videos faster than this are brought down to it first. 0 keeps the video's own rate."
+     }
+    ],
+    "_stimma_part": [
+     "STRING",
+     {
+      "default": ""
+     }
     ]
    }
   },
@@ -137,7 +179,12 @@
     "target_fps"
    ],
    "optional": [
-    "instructions"
+    "instructions",
+    "part_frames",
+    "part_step",
+    "part_overlap",
+    "max_fps",
+    "_stimma_part"
    ]
   },
   "is_input_list": false,

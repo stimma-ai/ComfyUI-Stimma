@@ -639,35 +639,7 @@
       "flags": {},
       "order": 0,
       "mode": 0,
-      "inputs": [
-        {
-          "name": "video",
-          "type": "COMBO",
-          "link": null,
-          "widget": {
-            "name": "video"
-          },
-          "localized_name": "video"
-        },
-        {
-          "name": "ui_control",
-          "type": "COMBO",
-          "link": null,
-          "widget": {
-            "name": "ui_control"
-          },
-          "localized_name": "ui_control"
-        },
-        {
-          "name": "ui_order",
-          "type": "INT",
-          "link": null,
-          "widget": {
-            "name": "ui_order"
-          },
-          "localized_name": "ui_order"
-        }
-      ],
+      "inputs": [],
       "outputs": [
         {
           "name": "frames",
@@ -698,9 +670,17 @@
         "Node name for S&R": "StimmaVideoParam"
       },
       "widgets_values": [
-        "example.mp4",
-        "videoPicker",
-        1
+        "input.mp4",
+        true,
+        "video_picker",
+        1,
+        0,
+        "",
+        241,
+        1,
+        16,
+        0,
+        ""
       ]
     },
     {

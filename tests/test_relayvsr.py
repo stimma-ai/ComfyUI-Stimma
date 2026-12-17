@@ -86,11 +86,27 @@ class RelayVSRTests(unittest.TestCase):
                 self.assertEqual(props["input_videos"]["x-max-items"], 1)
                 self.assertEqual((props["detail"]["minimum"], props["detail"]["maximum"]), (0.0, 1.0))
                 self.assertTrue(tool.metadata["instructions"])
+                self.assertIn("any length", tool.metadata["instructions"])
+                self.assertNotIn("trim", tool.metadata["instructions"])
 
                 for filename in (unet, vae):
                     entry = self.manifest[filename]
                     self.assertEqual(entry["source"]["repo"], "Comfy-Org/RelayVSR")
                     self.assertEqual(entry["used_by"], [name])
+
+    def test_long_videos_run_in_parts(self):
+        # RelayVSR takes any number of frames; a part is bounded by the memory
+        # its output frames take, so 4x parts are shorter than 2x ones.
+        for scale, part_frames in (("2x", 361), ("4x", 241)):
+            with self.subTest(scale=scale):
+                name = f"Stimma-RelayVSR-{scale}.json"
+                api = _convert_ui_to_api(json.loads((ROOT / "workflows" / name).read_text()), self.info)
+                video = next(n["inputs"] for n in api.values() if n["class_type"] == "StimmaVideoParam")
+                self.assertEqual(
+                    (video["part_frames"], video["part_step"], video["part_overlap"], video["max_fps"]),
+                    (part_frames, 1, 16, 0),
+                )
+                self.assertEqual(video["_stimma_part"], "")
 
 
 if __name__ == "__main__":
