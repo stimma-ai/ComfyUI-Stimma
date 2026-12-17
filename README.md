@@ -423,8 +423,10 @@ how much of the decoder's added detail is kept over a plain bicubic upscale.
 
 The 2x pair is LightX2V's retrain for cleaning up generated video; the 4x pair
 is the original [RelayVSR](https://github.com/kopperx/RelayVSR) release, meant
-for low-resolution footage. The whole clip is processed in one pass, so long or
-high-resolution inputs can run out of memory; trim them first.
+for low-resolution footage. A video of any length works: a long one is [run in
+parts](#long-videos) of up to 361 frames at 2x and 241 at 4x (about 15 and 10
+seconds), sized so a part's frames fit in memory. A high-resolution input can
+still run out of memory.
 
 Requires ComfyUI v0.45.0 or later (native `RelayVSRConditioning` and
 `VSRDecode`; no custom nodes) and the matching model and Flash VAE pair from
@@ -490,6 +492,19 @@ differently, so where parts meet matters:
   `part_overlap` a few frames (Kandinsky 6 Video Upscale uses 16) and the join
   fades from one part to the next. A workflow that carries a look or motion
   across the whole clip will still show these joins.
+
+The bundled upscalers:
+
+| Workflow | `part_frames` | `part_step` | `part_overlap` | `max_fps` | Why |
+|----------|---------------|-------------|----------------|-----------|-----|
+| Kandinsky 6 Video Upscale | 361 | 8 | 16 | 25 | The model's frame budget (1 + 8k frames, trained at 25 fps). |
+| RelayVSR 2x | 361 | 1 | 16 | 0 | Takes any length; a part is bounded by the memory its output frames take. |
+| RelayVSR 4x | 241 | 1 | 16 | 0 | As 2x, with four times the pixels per frame. |
+| SeedVR2 Video 3B / 7B | 241 | 1 | 16 | 0 | Takes any length in batches of its own; bounded by memory, at 1080p out by default. |
+
+ComfyUI's default cache keeps earlier parts' frames until RAM runs short, so
+during a long job the process can look much larger than one part needs. A larger
+`--cache-ram` headroom makes ComfyUI free them sooner.
 
 ## Nodes
 
