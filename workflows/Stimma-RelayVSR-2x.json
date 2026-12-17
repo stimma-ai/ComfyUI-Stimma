@@ -28,7 +28,7 @@
         "RelayVSR Video Upscale 2x",
         "upscale-video",
         "Open Weights",
-        "Upscale a video to exactly twice its width and height with RelayVSR. One fast pass; every frame and the sound are kept.",
+        "Upscale a video to exactly twice its width and height with RelayVSR. Fast; every frame and the sound are kept.",
         "lightx2v",
         "relayvsr-x2",
         "Doubles the width and height of a video of any length; it keeps every frame and the sound. Good for sharpening generated clips up to about 1080p."

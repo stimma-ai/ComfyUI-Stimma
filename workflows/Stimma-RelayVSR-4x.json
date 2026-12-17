@@ -28,7 +28,7 @@
         "RelayVSR Video Upscale 4x",
         "upscale-video",
         "Open Weights",
-        "Upscale a video to exactly four times its width and height with RelayVSR. One fast pass; every frame and the sound are kept.",
+        "Upscale a video to exactly four times its width and height with RelayVSR. Fast; every frame and the sound are kept.",
         "kopper",
         "relayvsr-x4",
         "Quadruples the width and height of a video of any length; it keeps every frame and the sound. Meant for small, low-resolution footage (about 540p or below): a 540p clip becomes 4K. Larger clips can run out of memory; use the 2x upscaler for them."
