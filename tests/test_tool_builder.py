@@ -495,9 +495,10 @@ class TestReferenceToVideoWorkflow(unittest.TestCase):
         }
         expected_parameters = {
             "model_precision",
-            "sol_sparsity",
-            "sol_start",
-            "sol_end",
+            "sparse_keep",
+            "sparse_start",
+            "sparse_end",
+            "forecast_threshold",
         }
         self.assertTrue(expected_parameters.issubset(parameter_nodes))
         self.assertEqual(
@@ -527,16 +528,21 @@ class TestReferenceToVideoWorkflow(unittest.TestCase):
         self.assertEqual(sol_model_link[1], backend["id"])
         self.assertEqual(sol_model_link[3], sol["id"])
 
+        # Forecasting wraps the sparse model, so it is the last patch before sampling.
+        forecast = nodes[links[sol["outputs"][0]["links"][0]][3]]
+        self.assertEqual(forecast["type"], "ForecastCache")
         consumer_types = {
             nodes[links[link_id][3]]["type"]
-            for link_id in sol["outputs"][0]["links"]
+            for link_id in forecast["outputs"][0]["links"]
         }
         self.assertEqual(consumer_types, {"BasicScheduler", "BasicGuider"})
+        threshold = links[forecast["inputs"][1]["link"]]
+        self.assertEqual(threshold[1], parameter_nodes["forecast_threshold"]["id"])
 
         sol_inputs = {
-            "selection.tau": "sol_sparsity",
-            "start_percent": "sol_start",
-            "end_percent": "sol_end",
+            "selection.keep_percent": "sparse_keep",
+            "start_percent": "sparse_start",
+            "end_percent": "sparse_end",
         }
         for sol_input, parameter_name in sol_inputs.items():
             input_slot = next(
@@ -567,7 +573,8 @@ class TestMiniMaxH3TurboWorkflows(unittest.TestCase):
                         continue
                     expected = json.loads(json.dumps(node))
                     values = expected.get("widgets_values", [])
-                    if values and (str(values[0]).startswith("spectrum") or values[0] == "Spectrum Tuning"):
+                    # Eight-step sampling keeps its own Sol attention tuning.
+                    if values and str(values[0]).startswith(("sparse_", "forecast_", "Speed Tuning")):
                         continue
                     if values and values[0] == "Performance":
                         values[1] = "model_precision"
@@ -619,7 +626,7 @@ class TestMiniMaxH3TurboWorkflows(unittest.TestCase):
                     self.assertEqual(source, nodes[left]["id"])
 
 
-    def test_sol_controls_are_connected_to_all_h3_attention_graphs(self):
+    def test_sparse_controls_are_connected_to_all_h3_attention_graphs(self):
         for task in ("I2V", "T2V", "R2V"):
             for suffix in ("", "-Turbo"):
                 with self.subTest(task=task, suffix=suffix):
@@ -637,9 +644,18 @@ class TestMiniMaxH3TurboWorkflows(unittest.TestCase):
                     sol = next(n for n in graph["nodes"] if n["type"] == "BlockSparseAttention")
                     backend = next(n for n in graph["nodes"] if n["type"] == "ModelAttentionBackend")
                     links = {l["id"] if isinstance(l, dict) else l[0]: l for l in graph["links"]}
-                    for name, target, default in (("sol_sparsity", "selection.tau", 1.0),
-                                                   ("sol_start", "start_percent", .2),
-                                                   ("sol_end", "end_percent", .9)):
+                    controls = (
+                        (("sol_sparsity", "selection.tau", 1.0),
+                         ("sol_start", "start_percent", .2),
+                         ("sol_end", "end_percent", .9))
+                        if suffix else
+                        (("sparse_keep", "selection.keep_percent", 20.0),
+                         ("sparse_start", "start_percent", .2),
+                         ("sparse_end", "end_percent", 1.0))
+                    )
+                    method = "sol-attn" if suffix else "spark-attn"
+                    self.assertEqual(sol["widgets_values"][0], method)
+                    for name, target, default in controls:
                         self.assertEqual(params[name]["widgets_values"][1], default)
                         slot = next(i for i in sol["inputs"] if i["name"] == target)
                         link = links[slot["link"]]
@@ -656,8 +672,13 @@ class TestMiniMaxH3TurboWorkflows(unittest.TestCase):
                     sol_model_link = links[sol["inputs"][0]["link"]]
                     sol_model_source = sol_model_link["origin_id"] if isinstance(sol_model_link, dict) else sol_model_link[1]
                     self.assertEqual(sol_model_source, backend["id"])
+                    last_patch = sol
+                    if not suffix:
+                        last_patch = next(n for n in graph["nodes"] if n["type"] == "ForecastCache")
+                        self.assertEqual(last_patch["widgets_values"], [0.2, 0.15, 0.9, 1])
+                        self.assertEqual(params["forecast_threshold"]["widgets_values"][1], 0.2)
                     consumers = set()
-                    for lid in sol["outputs"][0]["links"]:
+                    for lid in last_patch["outputs"][0]["links"]:
                         link = links[lid]
                         target = link["target_id"] if isinstance(link, dict) else link[3]
                         consumers.add(by_id[target]["type"])

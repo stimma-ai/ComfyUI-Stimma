@@ -404,8 +404,16 @@ earlier four-step H3 turbo recipes and no longer require Larry's Turbo node pack
 
 Use a current ComfyUI build with native `ModelAttentionBackend`,
 `MiniMaxH3SigmaShift` and `BlockSparseAttention` support, including the Comfy Kitchen
-Sol kernels. The presets use tau 1.0, sparse attention from 20–90%, dense first/last
-blocks, 256 extra tokens and dense conditioning/audio rows.
+sparse-attention kernels. The ⚡ presets use Sol attention: tau 1.0, sparse from 20–90%,
+dense first/last blocks, 256 extra tokens and dense conditioning/audio rows.
+
+The standard 20-step H3 tools use Spark attention instead (20% of key blocks exact,
+sparse from 20% to the end) and native `ForecastCache`, which predicts some in-between
+steps from the ones already computed, never two in a row. ComfyUI added `ForecastCache`
+on 2026-12-22, so these three tools need a build from that date or later. The settings
+are under **Speed Tuning**; set `forecast_threshold` to 0 to compute every step.
+
+All H3 video tools decode with the INT8 video VAE.
 The recipe was evaluated at 1344×768; other sizes and extra LoRAs remain available
 for experimentation. Ref2v uses its own adapter and needs separate quality judgment
 from the i2v comparison.
