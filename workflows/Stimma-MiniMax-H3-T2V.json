@@ -1,8 +1,8 @@
 {
   "id": "e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e",
   "revision": 1,
-  "last_node_id": 194,
-  "last_link_id": 344,
+  "last_node_id": 196,
+  "last_link_id": 346,
   "nodes": [
     {
       "id": 119,
@@ -35,14 +35,14 @@
         "Node name for S&R": "VAELoader",
         "models": [
           {
-            "name": "minimax_h3_video_vae_fp16.safetensors",
-            "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors",
+            "name": "minimax_h3_video_vae_int8_convrot.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors",
             "directory": "vae"
           }
         ]
       },
       "widgets_values": [
-        "minimax_h3_video_vae_fp16.safetensors"
+        "minimax_h3_video_vae_int8_convrot.safetensors"
       ]
     },
     {
@@ -1780,14 +1780,14 @@
         "Node name for S&R": "StimmaFloatParam"
       },
       "widgets_values": [
-        "sol_sparsity",
+        "sparse_keep",
+        20.0,
+        5.0,
+        50.0,
         1.0,
-        0.0,
-        2.0,
-        0.05,
         "slider",
         50,
-        "Higher values trade detail for speed. 1.0 is the tested Sol setting."
+        "Percent of attention blocks kept exact in sparse steps. Higher is closer to full attention and slower; 20 is the tested setting."
       ]
     },
     {
@@ -1884,14 +1884,14 @@
         "Node name for S&R": "StimmaFloatParam"
       },
       "widgets_values": [
-        "sol_start",
+        "sparse_start",
         0.2,
         0.0,
         1.0,
         0.05,
         "slider",
         51,
-        "Fraction of the denoising schedule before Sol begins; earlier steps use dense attention."
+        "Fraction of the denoising schedule before sparse attention begins; earlier steps use full attention."
       ]
     },
     {
@@ -1988,14 +1988,14 @@
         "Node name for S&R": "StimmaFloatParam"
       },
       "widgets_values": [
-        "sol_end",
-        0.9,
+        "sparse_end",
+        1.0,
         0.0,
         1.0,
         0.05,
         "slider",
         52,
-        "Fraction of the denoising schedule where Sol ends; later steps use dense attention."
+        "Fraction of the denoising schedule where sparse attention ends; later steps use full attention."
       ]
     },
     {
@@ -2110,8 +2110,8 @@
         "Node name for S&R": "StimmaLayoutGroup"
       },
       "widgets_values": [
-        "Sol Tuning",
-        "sol_sparsity\nsol_start\nsol_end",
+        "Speed Tuning",
+        "sparse_keep\nsparse_start\nsparse_end\nforecast_threshold",
         true,
         8
       ]
@@ -2665,10 +2665,10 @@
           "link": 330
         },
         {
-          "name": "selection.tau",
+          "name": "selection.keep_percent",
           "type": "FLOAT",
           "widget": {
-            "name": "selection.tau"
+            "name": "selection.keep_percent"
           },
           "link": 314
         },
@@ -2694,17 +2694,16 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            252,
-            257
+            345
           ],
           "slot_index": 0
         }
       ],
       "widgets_values": [
-        "sol-attn",
-        1.0,
+        "spark-attn",
+        20.0,
         0.2,
-        0.9,
+        1.0,
         "0, 49",
         0,
         256,
@@ -2988,6 +2987,160 @@
       "widgets_values": [
         ""
       ]
+    },
+    {
+      "id": 195,
+      "type": "ForecastCache",
+      "pos": [
+        170,
+        4810
+      ],
+      "size": [
+        300,
+        180
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 345
+        },
+        {
+          "name": "reuse_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "reuse_threshold"
+          },
+          "link": 346
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            252,
+            257
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ForecastCache"
+      },
+      "widgets_values": [
+        0.2,
+        0.15,
+        0.9,
+        1
+      ]
+    },
+    {
+      "id": 196,
+      "type": "StimmaFloatParam",
+      "pos": [
+        630,
+        6500
+      ],
+      "size": [
+        384,
+        355
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "name",
+          "type": "STRING",
+          "widget": {
+            "name": "name"
+          },
+          "link": null
+        },
+        {
+          "name": "value",
+          "type": "FLOAT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        },
+        {
+          "name": "minimum",
+          "type": "FLOAT",
+          "widget": {
+            "name": "minimum"
+          },
+          "link": null
+        },
+        {
+          "name": "maximum",
+          "type": "FLOAT",
+          "widget": {
+            "name": "maximum"
+          },
+          "link": null
+        },
+        {
+          "name": "step",
+          "type": "FLOAT",
+          "widget": {
+            "name": "step"
+          },
+          "link": null
+        },
+        {
+          "name": "ui_control",
+          "type": "COMBO",
+          "widget": {
+            "name": "ui_control"
+          },
+          "link": null
+        },
+        {
+          "name": "ui_order",
+          "type": "INT",
+          "widget": {
+            "name": "ui_order"
+          },
+          "link": null
+        },
+        {
+          "name": "ui_description",
+          "type": "STRING",
+          "widget": {
+            "name": "ui_description"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "FLOAT",
+          "links": [
+            346
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaFloatParam"
+      },
+      "widgets_values": [
+        "forecast_threshold",
+        0.2,
+        0.0,
+        0.5,
+        0.05,
+        "slider",
+        53,
+        "How freely in-between steps are predicted instead of computed. Higher is faster and less faithful; 0 computes every step."
+      ]
     }
   ],
   "links": [
@@ -3009,7 +3162,7 @@
     ],
     [
       252,
-      188,
+      195,
       0,
       124,
       0,
@@ -3049,7 +3202,7 @@
     ],
     [
       257,
-      188,
+      195,
       0,
       126,
       0,
@@ -3374,6 +3527,22 @@
       168,
       7,
       "STIMMA_SIDECARS"
+    ],
+    [
+      345,
+      188,
+      0,
+      195,
+      0,
+      "MODEL"
+    ],
+    [
+      346,
+      196,
+      0,
+      195,
+      1,
+      "FLOAT"
     ]
   ],
   "groups": [],

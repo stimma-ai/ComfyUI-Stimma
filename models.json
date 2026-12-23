@@ -727,12 +727,12 @@
       "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
       "gated": false
     },
-    "minimax_h3_video_vae_fp16.safetensors": {
+    "minimax_h3_video_vae_int8_convrot.safetensors": {
       "directory": "vae",
       "source": {
         "type": "huggingface",
         "repo": "Comfy-Org/MiniMax-H3",
-        "path": "vae/minimax_h3_video_vae_fp16.safetensors"
+        "path": "vae/minimax_h3_video_vae_int8_convrot.safetensors"
       },
       "used_by": [
         "Stimma-MiniMax-H3-I2V-Turbo.json",
@@ -742,8 +742,8 @@
         "Stimma-MiniMax-H3-T2V-Turbo.json",
         "Stimma-MiniMax-H3-T2V.json"
       ],
-      "size": 5207808496,
-      "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+      "size": 2811065184,
+      "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e",
       "gated": false
     },
     "mistral_3_small_flux2_fp8.safetensors": {
