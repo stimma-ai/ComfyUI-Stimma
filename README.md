@@ -233,6 +233,41 @@ checkpoint. It defaults to 8 Euler/simple steps at CFG 1 and shares the base
 model's text encoder and VAE. Install its separate diffusion checkpoint through
 the manager; the Turbo tool is bundled alongside the base tool.
 
+## Krea 2 editing
+
+Two tools edit images with Krea 2 Turbo and conradlocke's V2 edit LoRAs. Each has
+its LoRA built in, and the two are kept apart because loading both at full
+strength breaks the image.
+
+`Krea 2 Identity Edit` (`krea2-identity-edit`) puts the person from a photo into a
+new scene, pose, outfit or light. The output is width/height, at most about 2 MP,
+and doesn't need to match the photo's shape. With two images, the first is the
+scene and the second is the person to place in it. Describe the whole picture: how
+much of the body shows, what the person wears and what is gone, and where the
+light lands. `reference_strength` (default 2) sets how closely to hold to the
+photo. `keep_photo_framing` keeps the photo's crop and angle, for portraits.
+
+`Krea 2 General Edit` (`krea2-general-edit`) follows a plain instruction and keeps
+the rest of the image: recolor, relight, swap the background, add, replace or
+remove objects, rewrite text, restyle. The output keeps the input's shape at
+`output_megapixels` (default 1, up to 2). `reference_strength` defaults to 4.
+For removals, name everything that should go, what shows in its place and what
+stays; "Remove the bicycle" alone can take nearby objects with it.
+
+Both default to 8 Euler/simple steps and take LoRAs from `krea2/`, on top of the
+built-in one. A style LoRA shows clearly in Identity Edit and in new content made
+by General Edit, but General Edit holds on to the look of whatever it keeps.
+Install the
+[ComfyUI-Krea2Edit](https://github.com/lbouaraba/comfyui-krea2edit) node pack,
+version 2.0.0 or later, and the weights from
+[conradlocke/krea2-identity-edit](https://huggingface.co/conradlocke/krea2-identity-edit)
+through the manager, or put them in `models/loras/krea2-system`.
+
+**License:** the V2 edit LoRAs are free for personal and non-commercial use only.
+Commercial use, including selling outputs, client work and any use by a company,
+needs a [license from the author](https://huggingface.co/conradlocke/krea2-identity-edit/blob/main/LICENSE_V2.md).
+The Krea 2 Community License applies as well.
+
 ## FLUX.3 Klein
 
 `FLUX.3 Klein` (`flux3-klein`) is one unified generation/editing tool built on

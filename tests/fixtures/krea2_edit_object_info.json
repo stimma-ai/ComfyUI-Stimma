@@ -1,0 +1,1333 @@
+{
+ "CLIPLoader": {
+  "input": {
+   "required": {
+    "clip_name": [
+     [
+      "qwen3vl_4b_fp8_scaled.safetensors"
+     ]
+    ],
+    "type": [
+     [
+      "stable_diffusion",
+      "stable_cascade",
+      "sd3",
+      "stable_audio",
+      "mochi",
+      "ltxv",
+      "pixart",
+      "cosmos",
+      "lumina2",
+      "wan",
+      "hidream",
+      "chroma",
+      "ace",
+      "omnigen2",
+      "qwen_image",
+      "hunyuan_image",
+      "flux2",
+      "ovis",
+      "longcat_image",
+      "cogvideox",
+      "lens",
+      "pixeldit",
+      "ideogram4",
+      "boogu",
+      "krea2",
+      "joyimage",
+      "mage",
+      "minimax",
+      "yue2",
+      "flux3",
+      "moss_image",
+      "fibo2",
+      "pan2"
+     ]
+    ]
+   },
+   "optional": {
+    "device": [
+     [
+      "default",
+      "cpu"
+     ],
+     {
+      "advanced": true
+     }
+    ]
+   }
+  },
+  "output": [
+   "CLIP"
+  ]
+ },
+ "ComfySwitchNode": {
+  "input": {
+   "required": {
+    "switch": [
+     "BOOLEAN",
+     {}
+    ]
+   },
+   "optional": {
+    "on_false": [
+     "COMFY_MATCHTYPE_V3",
+     {
+      "lazy": true,
+      "template": {
+       "template_id": "switch",
+       "allowed_types": "*"
+      }
+     }
+    ],
+    "on_true": [
+     "COMFY_MATCHTYPE_V3",
+     {
+      "lazy": true,
+      "template": {
+       "template_id": "switch",
+       "allowed_types": "*"
+      }
+     }
+    ]
+   }
+  },
+  "output": [
+   "COMFY_MATCHTYPE_V3"
+  ]
+ },
+ "ConditioningZeroOut": {
+  "input": {
+   "required": {
+    "conditioning": [
+     "CONDITIONING"
+    ]
+   }
+  },
+  "output": [
+   "CONDITIONING"
+  ]
+ },
+ "EmptySD3LatentImage": {
+  "input": {
+   "required": {
+    "width": [
+     "INT",
+     {
+      "default": 1024,
+      "min": 16,
+      "max": 16384,
+      "step": 16
+     }
+    ],
+    "height": [
+     "INT",
+     {
+      "default": 1024,
+      "min": 16,
+      "max": 16384,
+      "step": 16
+     }
+    ],
+    "batch_size": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 4096
+     }
+    ]
+   }
+  },
+  "output": [
+   "LATENT"
+  ]
+ },
+ "GetImageSize": {
+  "input": {
+   "required": {
+    "image": [
+     "IMAGE",
+     {}
+    ]
+   }
+  },
+  "output": [
+   "INT",
+   "INT",
+   "INT"
+  ]
+ },
+ "ImageScaleToTotalPixels": {
+  "input": {
+   "required": {
+    "image": [
+     "IMAGE",
+     {}
+    ],
+    "upscale_method": [
+     "COMBO",
+     {
+      "default": "area",
+      "multiselect": false,
+      "options": [
+       "nearest-exact",
+       "bilinear",
+       "area",
+       "bicubic",
+       "lanczos"
+      ]
+     }
+    ],
+    "megapixels": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.01,
+      "max": 16.0,
+      "step": 0.01
+     }
+    ],
+    "resolution_steps": [
+     "INT",
+     {
+      "advanced": true,
+      "default": 1,
+      "min": 1,
+      "max": 256
+     }
+    ]
+   }
+  },
+  "output": [
+   "IMAGE"
+  ]
+ },
+ "KSampler": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL",
+     {}
+    ],
+    "seed": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 18446744073709551615,
+      "control_after_generate": true
+     }
+    ],
+    "steps": [
+     "INT",
+     {
+      "default": 20,
+      "min": 1,
+      "max": 10000
+     }
+    ],
+    "cfg": [
+     "FLOAT",
+     {
+      "default": 8.0,
+      "min": 0.0,
+      "max": 100.0,
+      "step": 0.1,
+      "round": 0.01
+     }
+    ],
+    "sampler_name": [
+     [
+      "euler",
+      "euler_cfg_pp",
+      "euler_ancestral",
+      "euler_ancestral_cfg_pp",
+      "heun",
+      "heunpp2",
+      "exp_heun_2_x0",
+      "exp_heun_2_x0_sde",
+      "dpm_2",
+      "dpm_2_ancestral",
+      "lms",
+      "ab3",
+      "dpm_fast",
+      "dpm_adaptive",
+      "dpmpp_2s_ancestral",
+      "dpmpp_2s_ancestral_cfg_pp",
+      "dpmpp_sde",
+      "dpmpp_sde_gpu",
+      "dpmpp_2m",
+      "dpmpp_2m_cfg_pp",
+      "dpmpp_2m_sde",
+      "dpmpp_2m_sde_gpu",
+      "dpmpp_2m_sde_heun",
+      "dpmpp_2m_sde_heun_gpu",
+      "dpmpp_3m_sde",
+      "dpmpp_3m_sde_gpu",
+      "ddpm",
+      "lcm",
+      "ipndm",
+      "ipndm_v",
+      "deis",
+      "cfgpp_ud10_ab",
+      "res_multistep",
+      "res_multistep_cfg_pp",
+      "res_multistep_ancestral",
+      "res_multistep_ancestral_cfg_pp",
+      "gradient_estimation",
+      "gradient_estimation_cfg_pp",
+      "er_sde",
+      "seeds_2",
+      "seeds_3",
+      "sa_solver",
+      "sa_solver_pece",
+      "ddim",
+      "uni_pc",
+      "uni_pc_bh2"
+     ],
+     {}
+    ],
+    "scheduler": [
+     [
+      "simple",
+      "sgm_uniform",
+      "karras",
+      "exponential",
+      "ddim_uniform",
+      "beta",
+      "normal",
+      "linear_quadratic",
+      "kl_optimal"
+     ],
+     {}
+    ],
+    "positive": [
+     "CONDITIONING",
+     {}
+    ],
+    "negative": [
+     "CONDITIONING",
+     {}
+    ],
+    "latent_image": [
+     "LATENT",
+     {}
+    ],
+    "denoise": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  "output": [
+   "LATENT"
+  ]
+ },
+ "Krea2EditGroundedEncode": {
+  "input": {
+   "required": {
+    "clip": [
+     "CLIP"
+    ],
+    "prompt": [
+     "STRING",
+     {
+      "multiline": true,
+      "default": ""
+     }
+    ]
+   },
+   "optional": {
+    "image": [
+     "IMAGE"
+    ],
+    "image_b": [
+     "IMAGE",
+     {}
+    ],
+    "grounding_px": [
+     "INT",
+     {
+      "default": 768,
+      "min": 0,
+      "max": 4096,
+      "step": 64
+     }
+    ],
+    "system_prompt": [
+     "STRING",
+     {
+      "multiline": true,
+      "default": ""
+     }
+    ]
+   }
+  },
+  "output": [
+   "CONDITIONING"
+  ]
+ },
+ "Krea2EditModelPatch": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL"
+    ],
+    "source_latent": [
+     "LATENT"
+    ]
+   },
+   "optional": {
+    "source_latent_b": [
+     "LATENT",
+     {}
+    ],
+    "ref_boost": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1000.0,
+      "step": 0.01,
+      "round": 0.001
+     }
+    ],
+    "ref_boost_a": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1000.0,
+      "step": 0.01,
+      "round": 0.001
+     }
+    ],
+    "fit_mode": [
+     [
+      "fit",
+      "crop (legacy)"
+     ],
+     {
+      "default": "fit"
+     }
+    ],
+    "ref_boost_mask": [
+     "MASK",
+     {}
+    ],
+    "vae": [
+     "VAE",
+     {}
+    ],
+    "source_image": [
+     "IMAGE",
+     {}
+    ],
+    "source_image_b": [
+     "IMAGE",
+     {}
+    ],
+    "target_latent": [
+     "LATENT",
+     {}
+    ],
+    "ref_position": [
+     [
+      "aligned (trained)",
+      "beside (right of target)",
+      "bag of features"
+     ],
+     {
+      "default": "aligned (trained)"
+     }
+    ],
+    "ref_position_a": [
+     [
+      "aligned (trained)",
+      "beside (right of target)",
+      "bag of features"
+     ],
+     {
+      "default": "aligned (trained)"
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL"
+  ]
+ },
+ "LoraLoaderModelOnly": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL"
+    ],
+    "lora_name": [
+     [
+      "krea2-system/krea2_general_edit_v2.safetensors",
+      "krea2-system/krea2_identity_edit_v2.safetensors"
+     ]
+    ],
+    "strength_model": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -100.0,
+      "max": 100.0,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL"
+  ]
+ },
+ "StimmaBoolParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "enabled"
+     }
+    ],
+    "value": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "output": [
+   "BOOLEAN"
+  ]
+ },
+ "StimmaDropdownParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "sampler"
+     }
+    ],
+    "value": [
+     "STRING",
+     {
+      "default": "euler"
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "output": [
+   "*"
+  ]
+ },
+ "StimmaFloatParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "cfg"
+     }
+    ],
+    "value": [
+     "FLOAT",
+     {
+      "default": 4.0,
+      "min": -1000000000.0,
+      "max": 1000000000.0,
+      "step": 0.01,
+      "display": "number"
+     }
+    ],
+    "minimum": [
+     "FLOAT",
+     {
+      "default": 0.0,
+      "min": -1000000000.0,
+      "max": 1000000000.0,
+      "step": 0.01,
+      "display": "number"
+     }
+    ],
+    "maximum": [
+     "FLOAT",
+     {
+      "default": 20.0,
+      "min": -1000000000.0,
+      "max": 1000000000.0,
+      "step": 0.01,
+      "display": "number"
+     }
+    ],
+    "step": [
+     "FLOAT",
+     {
+      "default": 0.1,
+      "min": 0.001,
+      "max": 100.0,
+      "step": 0.001,
+      "display": "number"
+     }
+    ],
+    "ui_control": [
+     [
+      "input",
+      "slider",
+      "upscale_resolution"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "ui_format": [
+     [
+      "",
+      "percent",
+      "seconds"
+     ]
+    ]
+   }
+  },
+  "output": [
+   "FLOAT"
+  ]
+ },
+ "StimmaImageOutput": {
+  "input": {
+   "required": {
+    "images": [
+     "IMAGE"
+    ],
+    "filename_prefix": [
+     "STRING",
+     {
+      "default": "Stimma"
+     }
+    ]
+   },
+   "optional": {
+    "_stimma_output_dir": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ]
+   }
+  },
+  "output": []
+ },
+ "StimmaImageParam": {
+  "input": {
+   "required": {
+    "image": [
+     [
+      "example.png"
+     ],
+     {
+      "image_upload": true
+     }
+    ],
+    "required": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "controlnet_types": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": false
+     }
+    ],
+    "ui_control": [
+     [
+      "image_picker",
+      "video_frame_picker"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   },
+   "optional": {
+    "allow_prep": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "output": [
+   "IMAGE",
+   "MASK"
+  ]
+ },
+ "StimmaImageSeed": {
+  "input": {
+   "required": {
+    "seed": [
+     "INT",
+     {
+      "forceInput": true,
+      "min": 0,
+      "max": 18446744073709551615
+     }
+    ]
+   },
+   "optional": {
+    "image": [
+     "IMAGE"
+    ]
+   }
+  },
+  "output": [
+   "INT"
+  ]
+ },
+ "StimmaIntParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "steps"
+     }
+    ],
+    "value": [
+     "INT",
+     {
+      "default": 20,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "minimum": [
+     "INT",
+     {
+      "default": 1,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "maximum": [
+     "INT",
+     {
+      "default": 150,
+      "min": -2147483648,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "step": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 1000,
+      "display": "number"
+     }
+    ],
+    "ui_control": [
+     [
+      "input",
+      "slider",
+      "upscale_resolution"
+     ]
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "display": "number"
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "ui_format": [
+     [
+      "",
+      "percent",
+      "seconds"
+     ]
+    ]
+   }
+  },
+  "output": [
+   "INT"
+  ]
+ },
+ "StimmaLayoutGroup": {
+  "input": {
+   "required": {
+    "group_label": [
+     "STRING",
+     {
+      "default": "Settings"
+     }
+    ],
+    "param_names": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "collapsed": [
+     "BOOLEAN",
+     {
+      "default": false
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   }
+  },
+  "output": []
+ },
+ "StimmaLoraLoader": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL"
+    ],
+    "clip": [
+     "CLIP"
+    ],
+    "path_filter": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 50,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   },
+   "optional": {
+    "lora_1": [
+     [
+      "None"
+     ]
+    ],
+    "strength_1": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_2": [
+     [
+      "None"
+     ]
+    ],
+    "strength_2": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_3": [
+     [
+      "None"
+     ]
+    ],
+    "strength_3": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_4": [
+     [
+      "None"
+     ]
+    ],
+    "strength_4": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_5": [
+     [
+      "None"
+     ]
+    ],
+    "strength_5": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_6": [
+     [
+      "None"
+     ]
+    ],
+    "strength_6": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_7": [
+     [
+      "None"
+     ]
+    ],
+    "strength_7": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_8": [
+     [
+      "None"
+     ]
+    ],
+    "strength_8": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_9": [
+     [
+      "None"
+     ]
+    ],
+    "strength_9": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ],
+    "lora_10": [
+     [
+      "None"
+     ]
+    ],
+    "strength_10": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL",
+   "CLIP"
+  ]
+ },
+ "StimmaPromptParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "prompt"
+     }
+    ],
+    "default_text": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "required": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100
+     }
+    ],
+    "ui_description": [
+     "STRING",
+     {
+      "default": "Text prompt",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "output": [
+   "STRING"
+  ]
+ },
+ "StimmaResolutionParam": {
+  "input": {
+   "required": {
+    "width": [
+     "INT",
+     {
+      "default": 1024,
+      "min": 64,
+      "max": 16384,
+      "step": 64,
+      "display": "number"
+     }
+    ],
+    "height": [
+     "INT",
+     {
+      "default": 1024,
+      "min": 64,
+      "max": 16384,
+      "step": 64,
+      "display": "number"
+     }
+    ],
+    "min_size": [
+     "INT",
+     {
+      "default": 512,
+      "min": 64,
+      "max": 16384,
+      "display": "number"
+     }
+    ],
+    "max_size": [
+     "INT",
+     {
+      "default": 4096,
+      "min": 64,
+      "max": 16384,
+      "display": "number"
+     }
+    ],
+    "step": [
+     "INT",
+     {
+      "default": 64,
+      "min": 1,
+      "max": 512,
+      "display": "number"
+     }
+    ],
+    "supported_resolutions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "display": "number"
+     }
+    ],
+    "slider_max_pixels": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 268435456,
+      "display": "number"
+     }
+    ]
+   }
+  },
+  "output": [
+   "INT",
+   "INT"
+  ]
+ },
+ "StimmaSeedParam": {
+  "input": {
+   "required": {
+    "name": [
+     "STRING",
+     {
+      "default": "seed"
+     }
+    ],
+    "value": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 18446744073709551615
+     }
+    ],
+    "ui_order": [
+     "INT",
+     {
+      "default": 99,
+      "min": 0,
+      "max": 100
+     }
+    ]
+   }
+  },
+  "output": [
+   "INT"
+  ]
+ },
+ "StimmaToolInfo": {
+  "input": {
+   "required": {
+    "slug": [
+     "STRING",
+     {
+      "default": "my-tool"
+     }
+    ],
+    "display_name": [
+     "STRING",
+     {
+      "default": "My Tool"
+     }
+    ],
+    "task_types": [
+     "STRING",
+     {
+      "default": "text-to-image"
+     }
+    ],
+    "badges": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ],
+    "description": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   },
+   "optional": {
+    "model_vendor": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "model": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
+    "instructions": [
+     "STRING",
+     {
+      "default": "",
+      "multiline": true
+     }
+    ]
+   }
+  },
+  "output": []
+ },
+ "UNETLoader": {
+  "input": {
+   "required": {
+    "unet_name": [
+     [
+      "krea2_raw_fp8_scaled.safetensors",
+      "krea2_turbo_fp8_scaled.safetensors"
+     ]
+    ],
+    "weight_dtype": [
+     [
+      "default",
+      "fp8_e4m3fn",
+      "fp8_e4m3fn_fast",
+      "fp8_e5m2"
+     ],
+     {
+      "advanced": true
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL"
+  ]
+ },
+ "VAEDecode": {
+  "input": {
+   "required": {
+    "samples": [
+     "LATENT",
+     {}
+    ],
+    "vae": [
+     "VAE",
+     {}
+    ]
+   }
+  },
+  "output": [
+   "IMAGE"
+  ]
+ },
+ "VAEEncode": {
+  "input": {
+   "required": {
+    "pixels": [
+     "IMAGE"
+    ],
+    "vae": [
+     "VAE"
+    ]
+   }
+  },
+  "output": [
+   "LATENT"
+  ]
+ },
+ "VAELoader": {
+  "input": {
+   "required": {
+    "vae_name": [
+     [
+      "qwen_image_vae.safetensors"
+     ]
+    ]
+   }
+  },
+  "output": [
+   "VAE"
+  ]
+ }
+}
