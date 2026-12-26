@@ -1205,7 +1205,7 @@
         "Node name for S&R": "LoraLoaderModelOnly",
         "models": [
           {
-            "name": "krea2_identity_edit_v2.safetensors",
+            "name": "krea2-system/krea2_identity_edit_v2.safetensors",
             "url": "https://huggingface.co/conradlocke/krea2-identity-edit/resolve/main/krea2_identity_edit_v2.safetensors",
             "directory": "loras"
           }

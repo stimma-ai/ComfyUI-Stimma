@@ -266,7 +266,9 @@ through the manager, or put them in `models/loras/krea2-system`.
 **License:** the V2 edit LoRAs are free for personal and non-commercial use only.
 Commercial use, including selling outputs, client work and any use by a company,
 needs a [license from the author](https://huggingface.co/conradlocke/krea2-identity-edit/blob/main/LICENSE_V2.md).
-The Krea 2 Community License applies as well.
+The Krea 2 Community License applies as well. Its terms ask you to keep
+`LICENSE_V2.md`, `LICENSE.pdf` and `NOTICE` from that page with any copy of the
+weights, so save them next to the files.
 
 ## FLUX.3 Klein
 
