@@ -356,5 +356,32 @@ class TestKeyframes(unittest.TestCase):
                          ("p", "n", latent))
 
 
+class TestFillSilence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _load_module("")
+        cls.fill = staticmethod(sys.modules["stimma_nodes.fields"]._fill_silence)
+
+    def test_only_near_silent_stretches_change(self):
+        rate = 44100
+        speech = 0.2 * torch.sin(torch.arange(rate) * 0.05)
+        # A pause as generated (zeros) and as MP3 leaves it (-88 dBFS residue).
+        for pause in (torch.zeros(rate), torch.randn(rate) * 4e-5):
+            wave = torch.cat([speech, pause, speech]).expand(1, 2, -1).clone()
+            before = wave.clone()
+            out = self.fill({"waveform": wave, "sample_rate": rate})["waveform"]
+            self.assertTrue(torch.equal(wave, before))
+            self.assertTrue(torch.equal(out[..., :rate], wave[..., :rate]))
+            self.assertTrue(torch.equal(out[..., -rate + 882:], wave[..., -rate + 882:]))
+            rms = out[..., rate + 882:2 * rate - 882].square().mean().sqrt()
+            self.assertAlmostEqual(float(20 * torch.log10(rms)), -60, delta=0.5)
+            again = self.fill({"waveform": wave, "sample_rate": rate})["waveform"]
+            self.assertTrue(torch.equal(out, again))
+
+    def test_a_recording_passes_through(self):
+        audio = {"waveform": torch.randn(1, 1, 48000) * 1e-3, "sample_rate": 48000}
+        self.assertIs(self.fill(audio), audio)
+
+
 if __name__ == "__main__":
     unittest.main()

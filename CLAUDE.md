@@ -72,8 +72,8 @@ Protocol reference: https://github.com/stimma-ai/stimma-tools-protocol
 | `StimmaToolInfo` | Workflow metadata | `slug`, `display_name`, `task_type`, `task_types`, `instructions` (agent guidance → STP `metadata.instructions`) |
 | `StimmaPromptParam` | Text prompt | `name`, `default_text`, `required` |
 | `StimmaImageParam` | Image upload | `name`, `required`, `instructions` (agent guidance for this slot → schema `description`) |
-| `StimmaVideoParam` | Video upload | `name`, `required`, `instructions`, `part_frames`/`part_step`/`part_overlap`/`max_fps` (long videos, below) |
-| `StimmaAudioParam` | Audio upload (audio-conditioned tools) | `required`, `ui_label`, `audio_role` (`driving`/`reference`), `instructions` |
+| `StimmaVideoParam` | Video upload | `name`, `required`, `instructions`, `part_frames`/`part_step`/`part_overlap`/`max_fps` (long videos, below), `fill_silence` |
+| `StimmaAudioParam` | Audio upload (audio-conditioned tools) | `required`, `ui_label`, `audio_role` (`driving`/`reference`), `instructions`, `fill_silence` (faint noise in digital silence, for H3 references) |
 | `StimmaMaskParam` | Mask editor | `name`, `source_image_field` |
 | `StimmaKeyframesParam` | Stills, clips or sound pinned at times on the output (`x-control: keyframes`, items `{media, at, from, length, sound, picture}` with nested `x-media`; with `allow_audio` an item can be audio, or a video with `picture: false`, pinning sound alone) | `name`, `max_items`, `positions`, `fps`, `clip_min_frames`/`clip_step_frames`, `allow_sound`, `timeline_param`, `ui_order`, `allow_audio`, `instructions`. Outputs `STIMMA_KEYFRAMES` for a model adapter: `StimmaApplyKeyframesH3` loops `MiniMaxH3AddGuide`; `StimmaApplyKeyframesLTX` loops `LTXVAddGuide` (apply after each stage's own guides, then `LTXVCropGuides` fed the adapter's conditioning before upscaling/decoding). A new model needs only its own adapter |
 | `StimmaResolutionParam` | Width/height | `width`, `height`, `step`, `supported_resolutions` |

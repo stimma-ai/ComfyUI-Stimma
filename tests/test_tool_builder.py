@@ -448,7 +448,10 @@ class TestReferenceToVideoWorkflow(unittest.TestCase):
         for node in field_nodes:
             if node["type"] == "StimmaVideoParam":
                 self.assertEqual(node["inputs"][-1]["name"], "target_fps")
-                self.assertEqual(node["widgets_values"][-1], 24)
+                self.assertEqual(node["widgets_values"][4], 24)
+            if node["type"] != "StimmaImageParam":
+                # fill_silence: H3 invents speech where a reference is digitally silent.
+                self.assertIs(node["widgets_values"][-1], True)
 
     def test_performance_controls_feed_reference_model_and_both_consumers(self):
         workflow_path = Path(ROOT) / "workflows" / "Stimma-MiniMax-H3-R2V.json"
@@ -817,7 +820,8 @@ class TestAgentInstructions(unittest.TestCase):
 
     # Widgets added after `instructions`, in the order they were appended.
     APPENDED_AFTER_INSTRUCTIONS = {
-        "StimmaVideoParam": ["part_frames", "part_step", "part_overlap", "max_fps", "_stimma_part"],
+        "StimmaVideoParam": ["part_frames", "part_step", "part_overlap", "max_fps", "_stimma_part", "fill_silence"],
+        "StimmaAudioParam": ["fill_silence"],
     }
 
     def test_widgets_after_instructions_are_only_ever_appended(self):
