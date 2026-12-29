@@ -450,6 +450,11 @@ steps from the ones already computed, never two in a row. ComfyUI added `Forecas
 on 2026-12-22, so these three tools need a build from that date or later. The settings
 are under **Speed Tuning**; set `forecast_threshold` to 0 to compute every step.
 
+H3 invents speech where a reference is digitally silent, as the pauses in generated
+speech are. R2V therefore sets `fill_silence` on its audio and video inputs, which puts
+faint noise (-60 dBFS) into those stretches and changes nothing else. Pinned sound is
+left alone: H3 copies it into the result, silence included.
+
 All H3 video tools decode with the INT8 video VAE.
 The recipe was evaluated at 1344×768; other sizes and extra LoRAs remain available
 for experimentation. Ref2v uses its own adapter and needs separate quality judgment

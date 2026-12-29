@@ -325,6 +325,34 @@ def _load_video_audio(video_path, fallback_duration_s=0.0):
     return {"waveform": torch.zeros((1, 2, n_samples), dtype=torch.float32), "sample_rate": 44100}
 
 
+# Quieter than a quiet room, over 20 ms: the pauses in generated speech, which
+# come out as digital silence, or as faint MP3 residue once encoded.
+SILENCE_RMS = 10 ** (-65 / 20)
+SILENCE_FILL_RMS = 10 ** (-60 / 20)
+SILENCE_WINDOW_S = 0.02
+
+
+def _fill_silence(audio):
+    """Add faint noise (-60 dBFS) wherever the sound is near digital silence; leave the rest as is.
+
+    MiniMax H3 answers digital silence in a reference with invented speech.
+    """
+    import torch
+
+    waveform = audio["waveform"]
+    length = waveform.shape[-1]
+    window = max(1, int(int(audio["sample_rate"]) * SILENCE_WINDOW_S))
+    # Mean power per window over every channel. The last window may be short.
+    power = torch.nn.functional.avg_pool1d(
+        waveform.square().mean(dim=(0, 1))[None, None], window, ceil_mode=True)[0, 0]
+    silent = (power < SILENCE_RMS ** 2).repeat_interleave(window)[:length]
+    if not silent.any():
+        return audio
+    # A fixed seed: the same clip and settings must give the same video again.
+    noise = torch.randn(length, generator=torch.Generator().manual_seed(0)) * SILENCE_FILL_RMS
+    return {**audio, "waveform": waveform + (noise * silent).to(waveform)}
+
+
 class StimmaVideoParam:
     """Video input — loads video frames as an IMAGE batch."""
 
@@ -379,6 +407,11 @@ class StimmaVideoParam:
                 }),
                 # Set by Stimma for each part; leave empty.
                 "_stimma_part": ("STRING", {"default": ""}),
+                "fill_silence": ("BOOLEAN", {
+                    "default": False,
+                    "tooltip": "Put faint noise where the sound is digitally silent. "
+                               "MiniMax H3 invents speech there otherwise.",
+                }),
             },
         }
 
@@ -389,7 +422,7 @@ class StimmaVideoParam:
 
     def execute(self, video, required=True, ui_control="video_picker", ui_order=0,
                 target_fps=0, instructions="", part_frames=0, part_step=1, part_overlap=0,
-                max_fps=0, _stimma_part=""):
+                max_fps=0, _stimma_part="", fill_silence=False):
         import torch
 
         video_path = folder_paths.get_annotated_filepath(video)
@@ -452,6 +485,8 @@ class StimmaVideoParam:
             frame_rate = Fraction(target_fps)
         duration_s = frames_tensor.shape[0] / float(source_fps)
         audio = _load_video_audio(video_path, fallback_duration_s=duration_s)
+        if fill_silence:
+            audio = _fill_silence(audio)
         return (frames_tensor, source_fps, audio, frame_rate)
 
     @staticmethod
@@ -572,8 +607,14 @@ class StimmaAudioParam:
             },
             "optional": {
                 # Agent-facing guidance for this input (role, order). Becomes the
-                # parameter's schema description. Keep LAST: widgets are positional.
+                # parameter's schema description.
                 "instructions": ("STRING", {"default": "", "multiline": True}),
+                # Appended later: widgets are positional, so new ones go at the end.
+                "fill_silence": ("BOOLEAN", {
+                    "default": False,
+                    "tooltip": "Put faint noise where the sound is digitally silent. "
+                               "MiniMax H3 invents speech there otherwise.",
+                }),
             },
         }
 
@@ -583,7 +624,8 @@ class StimmaAudioParam:
     CATEGORY = "Stimma/Params"
 
     def execute(self, audio, required=True, ui_control="audio_picker", ui_order=0,
-                ui_label="Audio", audio_role="driving", instructions=""):
+                ui_label="Audio", audio_role="driving", instructions="",
+                fill_silence=False):
         audio_path = folder_paths.get_annotated_filepath(audio)
 
         # ComfyUI's own av-based loader — the same one LoadAudio uses, so we
@@ -592,7 +634,8 @@ class StimmaAudioParam:
         waveform, sample_rate = _load_audio(audio_path)
         sample_rate = int(sample_rate)
         duration_s = waveform.shape[-1] / float(sample_rate) if sample_rate else 0.0
-        return ({"waveform": waveform.unsqueeze(0), "sample_rate": sample_rate}, duration_s)
+        audio = {"waveform": waveform.unsqueeze(0), "sample_rate": sample_rate}
+        return (_fill_silence(audio) if fill_silence else audio, duration_s)
 
     @classmethod
     def IS_CHANGED(cls, audio, **kwargs):
