@@ -72,5 +72,16 @@ class ImageModeLatentTests(unittest.TestCase):
         self.assertIs(actual[0], edit)
 
 
+class ImageModeModelTests(unittest.TestCase):
+    def test_only_the_model_in_use_is_requested(self):
+        node = latent_module.StimmaImageModeModel()
+        image = torch.zeros(1, 8, 8, 3)
+        self.assertEqual(node.check_lazy_status(), ["without_image"])
+        self.assertEqual(node.check_lazy_status(image=image), ["with_image"])
+        self.assertEqual(node.check_lazy_status(without_image="one"), [])
+        self.assertEqual(node.execute(without_image="one"), ("one",))
+        self.assertEqual(node.execute(with_image="two", image=image), ("two",))
+
+
 if __name__ == "__main__":
     unittest.main()

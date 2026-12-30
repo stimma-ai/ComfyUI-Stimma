@@ -29,7 +29,8 @@ from .layout import StimmaLayoutGroup
 from .stitch_assembler import StimmaVideoStitchAssembler
 from .outpaint import StimmaOutpaintPadding
 from .image_seed import StimmaImageSeed
-from .image_latent import StimmaImageModeLatent
+from .image_latent import StimmaImageModeLatent, StimmaImageModeModel
+from .resolution import StimmaLimitResolution
 from .flux3_prompt import StimmaFlux3PromptUpsample, StimmaFlux3Sampling
 from .flux3_edit import StimmaFlux3References, StimmaCropToReference, StimmaPreserveUnchanged
 from .ideogram46 import StimmaIdeogram46References, StimmaIdeogram46Snapback
@@ -49,6 +50,8 @@ NODE_CLASS_MAPPINGS = {
     "StimmaSeedParam": StimmaSeedParam,
     "StimmaImageSeed": StimmaImageSeed,
     "StimmaImageModeLatent": StimmaImageModeLatent,
+    "StimmaImageModeModel": StimmaImageModeModel,
+    "StimmaLimitResolution": StimmaLimitResolution,
     "StimmaFlux3Sampling": StimmaFlux3Sampling,
     "StimmaFlux3PromptUpsample": StimmaFlux3PromptUpsample,
     "StimmaFlux3References": StimmaFlux3References,
@@ -92,6 +95,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "StimmaSeedParam": "Stimma Seed",
     "StimmaImageSeed": "Stimma Image Edit Seed",
     "StimmaImageModeLatent": "Stimma Generation / Edit Canvas",
+    "StimmaImageModeModel": "Stimma Model for Image",
+    "StimmaLimitResolution": "Stimma Limit Resolution",
     "StimmaFlux3Sampling": "Stimma FLUX.3 Sampling",
     "StimmaFlux3PromptUpsample": "Stimma FLUX.3 Prompt Upsampler",
     "StimmaFlux3References": "Stimma FLUX.3 References",

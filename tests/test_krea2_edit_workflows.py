@@ -1,6 +1,7 @@
 """Structural tests for the bundled Krea 2 Identity Edit and General Edit tools."""
 
 import fnmatch
+import importlib.util
 import json
 import sys
 import types
@@ -24,6 +25,11 @@ from stp_server.discovery import (
 from stp_server.executor import _strip_unprovided_input_chains
 from stp_server.manage.resolve import resolve_source
 from stp_server.tool_builder import _build_single_tool
+
+_spec = importlib.util.spec_from_file_location("resolution", ROOT / "nodes" / "resolution.py")
+_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_module)
+StimmaLimitResolution = _module.StimmaLimitResolution
 
 IDENTITY = "Stimma-Krea2-Identity-Edit.json"
 GENERAL = "Stimma-Krea2-General-Edit.json"
@@ -139,17 +145,32 @@ class GeneralEditTests(unittest.TestCase):
         tool = descriptor(GENERAL)
         props = tool.parameter_schema["properties"]
         self.assertEqual(tool.id, "krea2-general-edit")
-        self.assertEqual(props["input_images"]["x-max-items"], 1)
+        self.assertEqual(props["input_images"]["x-min-items"], 1)
+        self.assertEqual(props["input_images"]["x-max-items"], 2)
         self.assertEqual(props["reference_strength"]["default"], 4.0)
-        self.assertEqual(props["output_megapixels"]["maximum"], 2.0)
+        self.assertNotIn("output_megapixels", props)
+        self.assertEqual((props["width"]["maximum"], props["height"]["maximum"]), (2048, 2048))
         self.assertIn("Krea 2 Identity Edit", tool.metadata["instructions"])
 
-    def test_output_size_follows_the_input(self):
+    def test_one_image_keeps_its_layout_and_a_second_sits_beside_it(self):
         api = load(GENERAL)[1]
-        (latent,) = of_type(api, "EmptySD3LatentImage").values()
-        size = api[latent["width"][0]]
-        self.assertEqual(size["class_type"], "GetImageSize")
-        self.assertEqual(api[size["inputs"]["image"][0]]["inputs"]["resolution_steps"], 16)
+        (choice,) = of_type(api, "StimmaImageModeModel").values()
+        one, two = (api[choice[name][0]]["inputs"] for name in ("without_image", "with_image"))
+        self.assertTrue(one["ref_position"].startswith("aligned"))
+        self.assertNotIn("source_image_b", one)
+        self.assertTrue(two["ref_position_a"].startswith("aligned"))
+        self.assertTrue(two["ref_position"].startswith("beside"))
+        self.assertEqual(one["ref_boost"], two["ref_boost_a"])
+        for key in ("model", "source_image", "target_latent"):
+            self.assertEqual(one[key], two[key])
+
+        reference = next(nid for nid, node in of_type(api, "StimmaImageParam").items() if not node["required"])
+        self.assertEqual((two["source_image_b"], choice["image"]), ([reference, 0], [reference, 0]))
+        _strip_unprovided_input_chains(api, [reference], OBJECT_INFO)
+        (choice,) = of_type(api, "StimmaImageModeModel").values()
+        self.assertNotIn("image", choice)
+        self.assertNotIn("image_b", next(iter(of_type(api, "Krea2EditGroundedEncode").values())))
+        self.assertTrue(of_type(api, "StimmaImageOutput"))
 
     def test_runs_on_turbo_alone(self):
         api = load(GENERAL)[1]
@@ -159,6 +180,30 @@ class GeneralEditTests(unittest.TestCase):
         _resolve_stimma_links(api)
         (sampler,) = of_type(api, "KSampler").values()
         self.assertEqual((sampler["steps"], sampler["cfg"]), (8, 1.0))
+
+
+class LimitResolutionTests(unittest.TestCase):
+    def test_both_tools_use_the_requested_size_up_to_two_megapixels(self):
+        for name in (IDENTITY, GENERAL):
+            with self.subTest(name):
+                api = load(name)[1]
+                (param,) = of_type(api, "StimmaResolutionParam").values()
+                param["width"], param["height"] = 2048, 1536
+                _resolve_stimma_links(api)
+                (latent,) = of_type(api, "EmptySD3LatentImage").values()
+                (limit_id, limit), = of_type(api, "StimmaLimitResolution").items()
+                self.assertEqual((latent["width"], latent["height"]), ([limit_id, 0], [limit_id, 1]))
+                self.assertEqual(StimmaLimitResolution().execute(**limit), (1680, 1248))
+
+    def test_keeps_shape_and_never_exceeds_the_limit(self):
+        limit = StimmaLimitResolution().execute
+        self.assertEqual(limit(1360, 768, 2097152, 16), (1360, 768))
+        for width in range(512, 2049, 16):
+            for height in range(512, 2049, 16):
+                w, h = limit(width, height, 2097152, 16)
+                self.assertLessEqual(w * h, 2097152)
+                self.assertEqual((w % 16, h % 16), (0, 0))
+                self.assertLess(abs((w / h) / (width / height) - 1), 0.025)
 
 
 if __name__ == "__main__":
