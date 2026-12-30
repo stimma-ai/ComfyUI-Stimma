@@ -2,7 +2,7 @@
   "id": "ca3dd273-2593-5277-9ab4-8fb62ca28fe6",
   "revision": 0,
   "last_node_id": 140,
-  "last_link_id": 33,
+  "last_link_id": 45,
   "nodes": [
     {
       "id": 100,
@@ -99,7 +99,7 @@
         "Change one thing in a picture with a plain instruction and keep the rest: recolor, relight, swap the background, add or remove objects, change text, outfits or style. Free for personal and non-commercial use; commercial use, including selling outputs, needs a license from the LoRA's author.",
         "krea",
         "krea-2-turbo",
-        "Use this to change something in a picture with a plain instruction and keep everything else: recolor, relight, change the season, swap the background, add, replace or remove objects, rewrite sign text, change an outfit, restyle. To put a person into a new scene, pose or camera angle while keeping their face, use Krea 2 Identity Edit instead.\n\nTakes one image. The result keeps its shape. Ask for one change at a time, naming the thing and the result: \"Recolor the car to matte black\", \"Replace the background with a snowy mountain range\". For light, say where it lands: \"warm sunset light from the left on her face\". For clothes, name the new garment and what is gone.\n\nRemovals need fuller wording, or parts stay behind and neighboring things vanish. Name everything that belongs to what is leaving, what shows in its place, and what stays: \"Remove the woman in the black coat completely, including her coat, scarf and jeans, so only sand shows where she stood. Keep the man, the dog and the lighthouse exactly as they are.\" If something is left over, try another seed."
+        "Use this to change something in a picture with a plain instruction and keep everything else: recolor, relight, change the season, swap the background, add, replace or remove objects, rewrite sign text, change an outfit, restyle. To put a person into a new scene, pose or camera angle while keeping their face, use Krea 2 Identity Edit instead.\n\nTakes the image to edit and, optionally, a second image to take something from: an object, a garment or a piece of furniture. It does not copy the second image's art style; describe a style in words instead. With two, call them image 1 and image 2 and name what to take: \"Replace the sofa in image 1 with the sofa from image 2. Keep the rest of the room the same.\" In Stimma, leave width and height out to keep the shape of image 1. Another shape keeps the whole picture and invents what surrounds it, which is less reliable than a plain edit and can leave visible seams; the result is at most about 2 megapixels. Ask for one change at a time, naming the thing and the result: \"Recolor the car to matte black\", \"Replace the background with a snowy mountain range\". For light, say where it lands: \"warm sunset light from the left on her face\". For clothes, name the new garment and what is gone.\n\nRemovals need fuller wording, or parts stay behind and neighboring things vanish. Name everything that belongs to what is leaving, what shows in its place, and what stays: \"Remove the woman in the black coat completely, including her coat, scarf and jeans, so only sand shows where she stood. Keep the man, the dog and the lighthouse exactly as they are.\" If something is left over, try another seed."
       ]
     },
     {
@@ -260,7 +260,8 @@
             4,
             15,
             19,
-            22
+            22,
+            39
           ]
         },
         {
@@ -279,7 +280,7 @@
         "image_picker",
         1,
         true,
-        "The image to edit. The result keeps its shape."
+        "The image to edit. The result keeps its shape unless you ask for another size."
       ],
       "title": "Image to edit"
     },
@@ -376,7 +377,9 @@
           "name": "value",
           "type": "FLOAT",
           "links": [
-            13
+            13,
+            36,
+            37
           ]
         }
       ],
@@ -396,8 +399,8 @@
       ]
     },
     {
-      "id": 116,
-      "type": "StimmaFloatParam",
+      "id": 104,
+      "type": "StimmaResolutionParam",
       "pos": [
         -980,
         1010
@@ -411,51 +414,51 @@
       "mode": 0,
       "inputs": [
         {
-          "name": "name",
-          "type": "STRING",
+          "name": "width",
+          "type": "INT",
           "link": null,
           "widget": {
-            "name": "name"
+            "name": "width"
           }
         },
         {
-          "name": "value",
-          "type": "FLOAT",
+          "name": "height",
+          "type": "INT",
           "link": null,
           "widget": {
-            "name": "value"
+            "name": "height"
           }
         },
         {
-          "name": "minimum",
-          "type": "FLOAT",
+          "name": "min_size",
+          "type": "INT",
           "link": null,
           "widget": {
-            "name": "minimum"
+            "name": "min_size"
           }
         },
         {
-          "name": "maximum",
-          "type": "FLOAT",
+          "name": "max_size",
+          "type": "INT",
           "link": null,
           "widget": {
-            "name": "maximum"
+            "name": "max_size"
           }
         },
         {
           "name": "step",
-          "type": "FLOAT",
+          "type": "INT",
           "link": null,
           "widget": {
             "name": "step"
           }
         },
         {
-          "name": "ui_control",
-          "type": "COMBO",
+          "name": "supported_resolutions",
+          "type": "STRING",
           "link": null,
           "widget": {
-            "name": "ui_control"
+            "name": "supported_resolutions"
           }
         },
         {
@@ -467,44 +470,42 @@
           }
         },
         {
-          "name": "ui_description",
-          "type": "STRING",
+          "name": "slider_max_pixels",
+          "type": "INT",
           "link": null,
           "widget": {
-            "name": "ui_description"
-          }
-        },
-        {
-          "name": "ui_format",
-          "type": "COMBO",
-          "link": null,
-          "widget": {
-            "name": "ui_format"
+            "name": "slider_max_pixels"
           }
         }
       ],
       "outputs": [
         {
-          "name": "value",
-          "type": "FLOAT",
+          "name": "width",
+          "type": "INT",
           "links": [
             5
+          ]
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            6
           ]
         }
       ],
       "properties": {
-        "Node name for S&R": "StimmaFloatParam"
+        "Node name for S&R": "StimmaResolutionParam"
       },
       "widgets_values": [
-        "output_megapixels",
-        1.0,
-        0.5,
-        2.0,
-        0.1,
-        "slider",
-        12,
-        "Output size in megapixels. The image keeps its shape.",
-        ""
+        1024,
+        1024,
+        512,
+        2048,
+        16,
+        "",
+        3,
+        2097152
       ]
     },
     {
@@ -965,7 +966,8 @@
           "links": [
             10,
             14,
-            32
+            32,
+            38
           ]
         }
       ],
@@ -1272,7 +1274,8 @@
           "name": "model",
           "type": "MODEL",
           "links": [
-            11
+            11,
+            34
           ]
         },
         {
@@ -1343,7 +1346,7 @@
         {
           "name": "megapixels",
           "type": "FLOAT",
-          "link": 5,
+          "link": null,
           "widget": {
             "name": "megapixels"
           }
@@ -1362,7 +1365,6 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            6,
             9
           ]
         }
@@ -1374,28 +1376,54 @@
         "area",
         1.0,
         16
-      ],
-      "title": "Work out the output size"
+      ]
     },
     {
-      "id": 19,
-      "type": "GetImageSize",
+      "id": 29,
+      "type": "StimmaLimitResolution",
       "pos": [
         40,
         860
       ],
       "size": [
         300,
-        90
+        130
       ],
       "flags": {},
       "order": 15,
       "mode": 0,
       "inputs": [
         {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 6
+          "name": "width",
+          "type": "INT",
+          "link": 5,
+          "widget": {
+            "name": "width"
+          }
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": 6,
+          "widget": {
+            "name": "height"
+          }
+        },
+        {
+          "name": "max_pixels",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "max_pixels"
+          }
+        },
+        {
+          "name": "step",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "step"
+          }
         }
       ],
       "outputs": [
@@ -1412,17 +1440,18 @@
           "links": [
             8
           ]
-        },
-        {
-          "name": "batch_size",
-          "type": "INT",
-          "links": []
         }
       ],
       "properties": {
-        "Node name for S&R": "GetImageSize"
+        "Node name for S&R": "StimmaLimitResolution"
       },
-      "widgets_values": []
+      "widgets_values": [
+        1024,
+        1024,
+        2097152,
+        16
+      ],
+      "title": "Stay within 2 megapixels"
     },
     {
       "id": 20,
@@ -1470,7 +1499,8 @@
           "type": "LATENT",
           "links": [
             16,
-            30
+            30,
+            41
           ]
         }
       ],
@@ -1514,7 +1544,8 @@
           "name": "LATENT",
           "type": "LATENT",
           "links": [
-            12
+            12,
+            35
           ]
         }
       ],
@@ -1635,7 +1666,7 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            23
+            43
           ]
         }
       ],
@@ -1650,7 +1681,8 @@
         "fit",
         "aligned (trained)",
         "aligned (trained)"
-      ]
+      ],
+      "title": "One image: keep its layout"
     },
     {
       "id": 26,
@@ -1664,7 +1696,7 @@
         220
       ],
       "flags": {},
-      "order": 19,
+      "order": 22,
       "mode": 0,
       "inputs": [
         {
@@ -1689,7 +1721,7 @@
         {
           "name": "image_b",
           "type": "IMAGE",
-          "link": null,
+          "link": 42,
           "shape": 7
         },
         {
@@ -1745,7 +1777,7 @@
         40
       ],
       "flags": {},
-      "order": 20,
+      "order": 23,
       "mode": 0,
       "inputs": [
         {
@@ -1780,7 +1812,7 @@
         60
       ],
       "flags": {},
-      "order": 21,
+      "order": 19,
       "mode": 0,
       "inputs": [
         {
@@ -1821,7 +1853,7 @@
         480
       ],
       "flags": {},
-      "order": 22,
+      "order": 26,
       "mode": 0,
       "inputs": [
         {
@@ -1927,7 +1959,7 @@
         50
       ],
       "flags": {},
-      "order": 23,
+      "order": 27,
       "mode": 0,
       "inputs": [
         {
@@ -1967,7 +1999,7 @@
         380
       ],
       "flags": {},
-      "order": 24,
+      "order": 28,
       "mode": 0,
       "inputs": [
         {
@@ -2014,7 +2046,7 @@
         260
       ],
       "flags": {},
-      "order": 25,
+      "order": 20,
       "mode": 0,
       "inputs": [
         {
@@ -2056,10 +2088,291 @@
       },
       "widgets_values": [
         "Advanced",
-        "reference_strength\noutput_megapixels\nsteps\nsampler\nscheduler\nloras\nseed",
+        "reference_strength\nsteps\nsampler\nscheduler\nloras\nseed",
         true,
         0
       ]
+    },
+    {
+      "id": 103,
+      "type": "StimmaImageParam",
+      "pos": [
+        -1980,
+        440
+      ],
+      "size": [
+        480,
+        360
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        },
+        {
+          "name": "required",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "required"
+          }
+        },
+        {
+          "name": "controlnet_types",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "controlnet_types"
+          }
+        },
+        {
+          "name": "ui_control",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "ui_control"
+          }
+        },
+        {
+          "name": "ui_order",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "ui_order"
+          }
+        },
+        {
+          "name": "allow_prep",
+          "type": "BOOLEAN",
+          "link": null,
+          "shape": 7,
+          "widget": {
+            "name": "allow_prep"
+          }
+        },
+        {
+          "name": "instructions",
+          "type": "STRING",
+          "link": null,
+          "shape": 7,
+          "widget": {
+            "name": "instructions"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            40,
+            42,
+            45
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaImageParam"
+      },
+      "widgets_values": [
+        "example.png",
+        false,
+        "",
+        "image_picker",
+        2,
+        true,
+        "Optional. Something to use in the edit: an object, a garment or a piece of furniture. Say in the prompt what to take from image 2."
+      ],
+      "title": "Reference image (optional)"
+    },
+    {
+      "id": 24,
+      "type": "Krea2EditModelPatch",
+      "pos": [
+        400,
+        320
+      ],
+      "size": [
+        380,
+        320
+      ],
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 34
+        },
+        {
+          "name": "source_latent",
+          "type": "LATENT",
+          "link": 35
+        },
+        {
+          "name": "source_latent_b",
+          "type": "LATENT",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "ref_boost",
+          "type": "FLOAT",
+          "link": 36,
+          "shape": 7,
+          "widget": {
+            "name": "ref_boost"
+          }
+        },
+        {
+          "name": "ref_boost_a",
+          "type": "FLOAT",
+          "link": 37,
+          "shape": 7,
+          "widget": {
+            "name": "ref_boost_a"
+          }
+        },
+        {
+          "name": "fit_mode",
+          "type": "COMBO",
+          "link": null,
+          "shape": 7,
+          "widget": {
+            "name": "fit_mode"
+          }
+        },
+        {
+          "name": "ref_boost_mask",
+          "type": "MASK",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 38,
+          "shape": 7
+        },
+        {
+          "name": "source_image",
+          "type": "IMAGE",
+          "link": 39,
+          "shape": 7
+        },
+        {
+          "name": "source_image_b",
+          "type": "IMAGE",
+          "link": 40,
+          "shape": 7
+        },
+        {
+          "name": "target_latent",
+          "type": "LATENT",
+          "link": 41,
+          "shape": 7
+        },
+        {
+          "name": "ref_position",
+          "type": "COMBO",
+          "link": null,
+          "shape": 7,
+          "widget": {
+            "name": "ref_position"
+          }
+        },
+        {
+          "name": "ref_position_a",
+          "type": "COMBO",
+          "link": null,
+          "shape": 7,
+          "widget": {
+            "name": "ref_position_a"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            44
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Krea2EditModelPatch",
+        "aux_id": "lbouaraba/comfyui-krea2edit",
+        "ver": "13ef60f20828949becada815d3cbc371eb5ccaab"
+      },
+      "widgets_values": [
+        1.0,
+        1.0,
+        "fit",
+        "beside (right of target)",
+        "aligned (trained)"
+      ],
+      "title": "Reference sits beside the picture"
+    },
+    {
+      "id": 25,
+      "type": "StimmaImageModeModel",
+      "pos": [
+        820,
+        200
+      ],
+      "size": [
+        260,
+        90
+      ],
+      "flags": {},
+      "order": 25,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "without_image",
+          "type": "MODEL",
+          "link": 43
+        },
+        {
+          "name": "with_image",
+          "type": "MODEL",
+          "link": 44
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 45,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            23
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "StimmaImageModeModel"
+      },
+      "widgets_values": [],
+      "title": "One image or two?"
     }
   ],
   "links": [
@@ -2097,23 +2410,23 @@
     ],
     [
       5,
-      116,
+      104,
       0,
-      21,
-      2,
-      "FLOAT"
+      29,
+      0,
+      "INT"
     ],
     [
       6,
-      21,
-      0,
-      19,
-      0,
-      "IMAGE"
+      104,
+      1,
+      29,
+      1,
+      "INT"
     ],
     [
       7,
-      19,
+      29,
       0,
       20,
       0,
@@ -2121,7 +2434,7 @@
     ],
     [
       8,
-      19,
+      29,
       1,
       20,
       1,
@@ -2241,7 +2554,7 @@
     ],
     [
       23,
-      23,
+      25,
       0,
       30,
       0,
@@ -2325,6 +2638,102 @@
       0,
       130,
       0,
+      "IMAGE"
+    ],
+    [
+      34,
+      120,
+      0,
+      24,
+      0,
+      "MODEL"
+    ],
+    [
+      35,
+      22,
+      0,
+      24,
+      1,
+      "LATENT"
+    ],
+    [
+      36,
+      110,
+      0,
+      24,
+      3,
+      "FLOAT"
+    ],
+    [
+      37,
+      110,
+      0,
+      24,
+      4,
+      "FLOAT"
+    ],
+    [
+      38,
+      12,
+      0,
+      24,
+      7,
+      "VAE"
+    ],
+    [
+      39,
+      102,
+      0,
+      24,
+      8,
+      "IMAGE"
+    ],
+    [
+      40,
+      103,
+      0,
+      24,
+      9,
+      "IMAGE"
+    ],
+    [
+      41,
+      20,
+      0,
+      24,
+      10,
+      "LATENT"
+    ],
+    [
+      42,
+      103,
+      0,
+      26,
+      3,
+      "IMAGE"
+    ],
+    [
+      43,
+      23,
+      0,
+      25,
+      0,
+      "MODEL"
+    ],
+    [
+      44,
+      24,
+      0,
+      25,
+      1,
+      "MODEL"
+    ],
+    [
+      45,
+      103,
+      0,
+      25,
+      2,
       "IMAGE"
     ]
   ],

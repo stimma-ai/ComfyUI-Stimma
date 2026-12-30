@@ -248,11 +248,16 @@ light lands. `reference_strength` (default 2) sets how closely to hold to the
 photo. `keep_photo_framing` keeps the photo's crop and angle, for portraits.
 
 `Krea 2 General Edit` (`krea2-general-edit`) follows a plain instruction and keeps
-the rest of the image: recolor, relight, swap the background, add, replace or
-remove objects, rewrite text, restyle. The output keeps the input's shape at
-`output_megapixels` (default 1, up to 2). `reference_strength` defaults to 4.
-For removals, name everything that should go, what shows in its place and what
-stays; "Remove the bicycle" alone can take nearby objects with it.
+the rest of the image: recolor, relight, swap the background, add, replace or remove
+objects, rewrite text, restyle. An optional second image gives it something to use,
+such as a garment or a sofa: "Replace the sofa in image 1 with the sofa from image
+2." It doesn't copy the second image's art style. The output is width/height, at
+most about 2 MP. Stimma fills in the first image's size when you don't pick one;
+other STP clients should send both, or they get 1024×1024. Another shape keeps the
+whole picture and fills in around it, which is less reliable than a plain edit and
+can leave seams. `reference_strength` defaults to 4. For removals, name
+everything that should go, what shows in its place and what stays; "Remove the
+bicycle" alone can take nearby objects with it.
 
 Both default to 8 Euler/simple steps and take LoRAs from `krea2/`, on top of the
 built-in one. A style LoRA shows clearly in Identity Edit and in new content made
