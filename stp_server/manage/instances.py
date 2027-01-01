@@ -17,6 +17,12 @@ logger = logging.getLogger(__name__)
 
 _STARTUP_CHECK_ATTEMPTS = 15
 
+# ComfyUI answers probes on the same loop and process that load models and scan
+# folders, so a working instance can go quiet for a while. One that was up only
+# counts as down on a timeout after this long without an answer. A refused
+# connection counts right away.
+_UNRESPONSIVE_AFTER = 60.0
+
 
 def _local_host_names() -> set:
     names = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
@@ -58,6 +64,7 @@ class InstanceStatus:
     stimma_manage: bool = False  # peer plugin's manage API reachable
     poll_attempts: int = 0
     probe_started: float = 0.0  # time.monotonic() when the last probe began
+    answered_at: float = 0.0  # time.monotonic() when a probe last got an answer
 
     def to_dict(self) -> dict:
         return {
@@ -293,6 +300,7 @@ class InstanceMonitor:
                 if r.status != 200:
                     raise RuntimeError(f"HTTP {r.status}")
                 stats = json.loads(await r.read())
+            st.answered_at = time.monotonic()
             st.devices = stats.get("devices") or []
             st.comfy_version = (stats.get("system") or {}).get("comfyui_version")
             async with session.get(f"http://{addr}/queue") as r:
@@ -319,14 +327,28 @@ class InstanceMonitor:
             st.healthy = True
             st.error = None
             st.last_seen = time.time()
+        except asyncio.TimeoutError as e:
+            if not self._still_busy(st):
+                self._mark_down(st, e)
         except Exception as e:
-            st.healthy = False
-            st.error = _short_err(e)
-            st.running = []
-            st.pending = 0
+            self._mark_down(st, e)
         finally:
             st.poll_attempts += 1
         return was != (st.healthy, self.is_checking(st))
+
+    def _still_busy(self, st: InstanceStatus) -> bool:
+        """A timed-out probe of an instance that was up a moment ago."""
+        if not st.healthy or time.monotonic() - st.answered_at >= _UNRESPONSIVE_AFTER:
+            return False
+        # A job that could not connect knows better than a slow probe.
+        return not any(i.addr == st.addr and i.unreachable_at > st.answered_at for i in self._client.instances)
+
+    @staticmethod
+    def _mark_down(st: InstanceStatus, error: Exception) -> None:
+        st.healthy = False
+        st.error = _short_err(error)
+        st.running = []
+        st.pending = 0
 
     async def _loop(self):
         # First poll immediately so state is right at startup

@@ -177,6 +177,70 @@ class TestStaleProbeKeepsJobVerdict(unittest.IsolatedAsyncioTestCase):
                 await runner.cleanup()
 
 
+class TestSlowIsNotDown(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        from aiohttp import ClientSession, ClientTimeout, web
+
+        self.stalled = False
+        self.port = _free_port()
+
+        async def answer(request):
+            if self.stalled is True or self.stalled == request.path:
+                await asyncio.sleep(5)
+            return web.json_response({"devices": [], "system": {}, "queue_running": [], "queue_pending": []})
+
+        app = web.Application()
+        app.router.add_get("/system_stats", answer)
+        app.router.add_get("/queue", answer)
+        self.runner = web.AppRunner(app, shutdown_timeout=0)
+        await self.runner.setup()
+        await web.TCPSite(self.runner, "127.0.0.1", self.port).start()
+        self.comfy = Comfy([f"127.0.0.1:{self.port}"])
+        self.inst = self.comfy.instances[0]
+        self.monitor = InstanceMonitor(self.comfy)
+        self.monitor._session = ClientSession(timeout=ClientTimeout(total=0.1))
+        self.changes = []
+        self.monitor.on_change(lambda: self.changes.append(self.monitor.summary()["down"]))
+        await self.monitor.poll_once()
+        self.changes.clear()
+
+    async def asyncTearDown(self):
+        await self.monitor.stop()
+        await self.runner.cleanup()
+
+    async def test_a_busy_instance_stays_up_and_is_not_announced(self):
+        self.stalled = True
+        await self.monitor.poll_once()
+        await self.monitor.poll_once()
+        self.assertTrue(self.inst.healthy)
+        self.assertEqual(self.changes, [])
+
+    async def test_an_answer_counts_even_when_its_queue_times_out(self):
+        self.stalled = "/queue"
+        self.monitor.statuses[0].answered_at -= 61
+        await self.monitor.poll_once()
+        self.assertTrue(self.inst.healthy)
+
+    async def test_an_instance_that_stays_silent_goes_down(self):
+        self.stalled = True
+        self.monitor.statuses[0].answered_at -= 61
+        await self.monitor.poll_once()
+        self.assertFalse(self.inst.healthy)
+        self.assertEqual(self.changes, [[self.inst.addr]])
+
+    async def test_a_refused_connection_is_down_at_once(self):
+        await self.runner.cleanup()
+        await self.monitor.poll_once()
+        self.assertFalse(self.inst.healthy)
+        self.assertEqual(self.changes, [[self.inst.addr]])
+
+    async def test_a_slow_probe_does_not_revive_an_instance_a_job_could_not_reach(self):
+        self.stalled = True
+        self.comfy.mark_unreachable(self.inst)
+        await self.monitor.poll_once()
+        self.assertFalse(self.inst.healthy)
+
+
 class TestDownBannerAndNotices(unittest.IsolatedAsyncioTestCase):
     def test_banner_says_what_is_down_and_what_stimma_does(self):
         one = {"total": 2, "healthy": 1, "checking": [], "down": ["127.0.0.1:8189"]}

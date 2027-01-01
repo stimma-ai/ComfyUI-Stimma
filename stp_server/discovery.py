@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -293,6 +294,29 @@ def _match_path_filter(name: str, pattern: str) -> bool:
     return False
 
 
+# Folder name → its file list, kept while reuse_folder_listings() is active.
+_folder_listings: Optional[Dict[str, list]] = None
+
+
+@contextmanager
+def reuse_folder_listings():
+    """List each models folder at most once for the lookups made in this block.
+
+    folder_paths.get_filename_list() re-stats every directory under a folder on
+    each call, even when its own cache is warm. Discovery looks up hundreds of
+    model dropdowns against every folder, so on a large library that added up
+    to millions of stats and many seconds.
+
+    For synchronous blocks on the event loop only: the listings are module state.
+    """
+    global _folder_listings
+    _folder_listings = {}
+    try:
+        yield
+    finally:
+        _folder_listings = None
+
+
 def _folder_for_combo(combo_values: list) -> Optional[str]:
     """Best-effort: which ComfyUI models folder produced this COMBO list.
 
@@ -308,9 +332,12 @@ def _folder_for_combo(combo_values: list) -> Optional[str]:
     except Exception:
         return None
     wanted = list(combo_values)
+    listings = {} if _folder_listings is None else _folder_listings
     for name in names:
         try:
-            if list(folder_paths.get_filename_list(name)) == wanted:
+            if name not in listings:
+                listings[name] = list(folder_paths.get_filename_list(name))
+            if listings[name] == wanted:
                 return name
         except Exception:
             continue
@@ -2242,19 +2269,20 @@ def discover_workflows(
     duplicates = []
     scan_results = []
 
-    # Scan ComfyUI workflow dirs
-    for directory in _get_comfyui_workflow_dirs():
-        scan_results.append(_scan_directory(directory, object_info))
+    with reuse_folder_listings():
+        # Scan ComfyUI workflow dirs
+        for directory in _get_comfyui_workflow_dirs():
+            scan_results.append(_scan_directory(directory, object_info))
 
-    # Scan extra directories
-    for directory in config.discovery.extra_workflow_dirs:
-        if not os.path.isdir(directory):
-            scan_results.append(_ScanResult(
-                directory=directory, workflows=[], json_count=0,
-                errors=[f"\033[33m\u26a0 Directory not found\033[0m"],
-            ))
-            continue
-        scan_results.append(_scan_directory(directory, object_info))
+        # Scan extra directories
+        for directory in config.discovery.extra_workflow_dirs:
+            if not os.path.isdir(directory):
+                scan_results.append(_ScanResult(
+                    directory=directory, workflows=[], json_count=0,
+                    errors=[f"\033[33m\u26a0 Directory not found\033[0m"],
+                ))
+                continue
+            scan_results.append(_scan_directory(directory, object_info))
 
     # De-duplicate across all scan results
     for sr in scan_results:

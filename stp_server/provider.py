@@ -136,8 +136,10 @@ class StimmaPluginProvider(Provider):
         forces a refetch (and the file watcher independently catches changes
         within its poll interval). Pass force=True to rebuild unconditionally.
         """
-        deps_fingerprint = self._snapshot_comfyui_deps()
-        wf_snapshot = self._snapshot_workflow_files()
+        # Off the event loop: it is ComfyUI's own, and these directories can be
+        # on slow or stalled network storage.
+        deps_fingerprint = await asyncio.to_thread(self._snapshot_comfyui_deps)
+        wf_snapshot = await asyncio.to_thread(self._snapshot_workflow_files)
 
         async with self._discovery_lock:
             nothing_changed = (
@@ -430,8 +432,8 @@ class StimmaPluginProvider(Provider):
 
     async def _watch_workflows(self):
         """Poll workflow directories and ComfyUI deps for changes, re-discover when needed."""
-        self._workflow_snapshot = self._snapshot_workflow_files()
-        self._deps_snapshot = self._snapshot_comfyui_deps()
+        self._workflow_snapshot = await asyncio.to_thread(self._snapshot_workflow_files)
+        self._deps_snapshot = await asyncio.to_thread(self._snapshot_comfyui_deps)
         interval = self._plugin_config.discovery.watch_interval
         if interval <= 0:
             logger.info("Workflow file watching disabled (watch_interval <= 0)")
@@ -444,8 +446,8 @@ class StimmaPluginProvider(Provider):
         while True:
             await asyncio.sleep(interval)
             try:
-                new_snapshot = self._snapshot_workflow_files()
-                new_deps = self._snapshot_comfyui_deps()
+                new_snapshot = await asyncio.to_thread(self._snapshot_workflow_files)
+                new_deps = await asyncio.to_thread(self._snapshot_comfyui_deps)
                 workflows_changed = new_snapshot != self._workflow_snapshot
                 deps_changed = new_deps != self._deps_snapshot
 
